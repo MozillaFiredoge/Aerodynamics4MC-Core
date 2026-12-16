@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_redstone_torch": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:redstone_torch" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:wind_turbine_probe" }
+    }
+  },
+  "requirements": [["has_redstone_torch", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:wind_turbine_probe"] }
+}

@@ -8,6 +8,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -25,6 +30,23 @@ final class WorldgenSeedTerrainProvider implements SeedTerrainProvider {
 
     @Override
     public TerrainSample sample(ServerLevel world, int blockX, int blockZ) {
+        return sample(world,blockX,blockZ,false);
+    }
+
+    // Do not invent mountains or oceans in thermal mode when a custom
+    // generator cannot answer a height query. Actual measurements still apply.
+    @Override
+    public TerrainSample sampleForWeather(ServerLevel world, int x, int z) {
+        return sample(world,x,z,true);
+    }
+
+    private TerrainSample missing(ServerLevel world, int x, int z, boolean thermal) {
+        return thermal ? new TerrainSample(world.getSeaLevel(),0.8f,
+                PLAINS_ROUGHNESS_LENGTH_METERS,HashedSeedTerrainProvider.SURFACE_CLASS_PLAINS)
+                : fallback.sample(world,x,z);
+    }
+
+    private TerrainSample sample(ServerLevel world, int blockX, int blockZ, boolean thermal) {
         // Grids that followed players across the seam of a wrapping world ask for columns a period away.
         int period = WorldWrap.periodBlocks(world);
         blockX = WorldWrap.nearest(blockX, 0, period);
@@ -43,23 +65,29 @@ final class WorldgenSeedTerrainProvider implements SeedTerrainProvider {
                 case UNKNOWN -> throw new IllegalArgumentException("Claimed terrain has unknown surface class");
             };
             return new TerrainSample(integration.terrainHeightBlocks(), integration.biomeTemperature(),
-                    integration.roughnessLengthMeters(), surface);
+                    integration.roughnessLengthMeters(), surface,
+                    surface == HashedSeedTerrainProvider.SURFACE_CLASS_WATER ? 1 : 0, -1);
         }
         try {
             ServerChunkCache chunkManager = world.getChunkSource();
             ChunkGenerator generator = chunkManager.getGenerator();
             RandomState noiseConfig = chunkManager.randomState();
             if (generator == null || noiseConfig == null) {
-                return fallback.sample(world, blockX, blockZ);
+                return missing(world,blockX,blockZ,thermal);
             }
 
-            int terrainHeightBlocks = generator.getFirstFreeHeight(
-                    blockX,
-                    blockZ,
-                    Heightmap.Types.WORLD_SURFACE_WG,
-                    world,
-                    noiseConfig
-            );
+            // A full getFirstFreeHeight constructs a NoiseChunk per point.
+            // For unobserved Overworld columns use the terrain depth field.
+            int terrainHeightBlocks;
+            if (thermal && generator instanceof NoiseBasedChunkGenerator noise
+                    && (noise.stable(NoiseGeneratorSettings.OVERWORLD)
+                    || noise.stable(NoiseGeneratorSettings.LARGE_BIOMES)
+                    || noise.stable(NoiseGeneratorSettings.AMPLIFIED))) {
+                terrainHeightBlocks = preliminaryHeight(noise,noiseConfig,blockX,blockZ);
+            } else {
+                terrainHeightBlocks = generator.getFirstFreeHeight(
+                        blockX,blockZ,Heightmap.Types.WORLD_SURFACE_WG,world,noiseConfig);
+            }
             int biomeY = Mth.clamp(
                     terrainHeightBlocks - 1,
                     world.getMinY(),
@@ -76,9 +104,13 @@ final class WorldgenSeedTerrainProvider implements SeedTerrainProvider {
 
             byte surfaceClass;
             float roughnessLengthMeters;
-            if (biomeEntry.is(BiomeTags.IS_OCEAN)
-                    || biomeEntry.is(BiomeTags.IS_RIVER)
-                    || terrainHeightBlocks < seaLevel - 1) {
+            // Flat dimensions can have dry grass far below sea level, or water in a plains biome.
+            boolean water = generator instanceof FlatLevelSource flat ? flatWater(flat)
+                    : biomeEntry.is(BiomeTags.IS_OCEAN) || biomeEntry.is(BiomeTags.IS_RIVER)
+                        || terrainHeightBlocks < seaLevel - 1;
+            if (water) {
+                if (thermal && generator instanceof NoiseBasedChunkGenerator)
+                    terrainHeightBlocks = Math.max(terrainHeightBlocks,seaLevel);
                 surfaceClass = HashedSeedTerrainProvider.SURFACE_CLASS_WATER;
                 roughnessLengthMeters = WATER_ROUGHNESS_LENGTH_METERS;
             } else if (biomeTemperature < 0.20f && terrainHeightBlocks > seaLevel + 4) {
@@ -100,8 +132,32 @@ final class WorldgenSeedTerrainProvider implements SeedTerrainProvider {
             }
 
             return new TerrainSample(terrainHeightBlocks, biomeTemperature, roughnessLengthMeters, surfaceClass);
-        } catch (Throwable ignored) {
-            return fallback.sample(world, blockX, blockZ);
+        } catch (RuntimeException ignored) {
+            return missing(world,blockX,blockZ,thermal);
         }
+    }
+
+    private static int preliminaryHeight(NoiseBasedChunkGenerator generator, RandomState random, int x, int z) {
+        var settings = generator.generatorSettings().value();
+        int sea = settings.seaLevel();
+        // In Overworld noise settings depth changes linearly with Y. Locate
+        // its zero crossing without sampling caves or building a NoiseChunk.
+        // The surface of an ocean is at sea level. A low estimated floor by
+        // itself is not evidence of water, use the river/ocean tags above.
+        var depth = random.router().depth();
+        double a = depth.compute(new DensityFunction.SinglePointContext(x,sea,z));
+        double b = depth.compute(new DensityFunction.SinglePointContext(x,sea+64,z));
+        if (!Double.isFinite(a) || !Double.isFinite(b) || a-b<1e-6) return sea;
+        int top = settings.noiseSettings().minY()+settings.noiseSettings().height();
+        return Math.clamp(Math.round(sea+64*a/(a-b)),sea,top);
+    }
+
+    private static boolean flatWater(FlatLevelSource flat) {
+        var layers = flat.settings().getLayersInfo();
+        for (int i = layers.size()-1; i >= 0; --i) {
+            var state = layers.get(i).getBlockState();
+            if (!state.isAir()) return state.getFluidState().is(FluidTags.WATER);
+        }
+        return false;
     }
 }

@@ -28,7 +28,8 @@ public class NetworkHandler {
 	public static void register(RegisterPayloadHandlersEvent event) {
 		ModTemplate.LOGGER.info("Registering Network Handlers for " + ModTemplate.MOD_ID);
 
-		PayloadRegistrar registrar = event.registrar("1.0");
+		// This generation includes the new weather encoding and Content block states.
+		PayloadRegistrar registrar = event.registrar("0.3.0");
 
 		//? >=1.21.11 {
 		registrar.playBidirectional(

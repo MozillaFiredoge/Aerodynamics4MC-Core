@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_wind_meter": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "aerodynamics4mc:wind_meter" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:meteorological_map" }
+    }
+  },
+  "requirements": [["has_wind_meter", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:meteorological_map"] }
+}

@@ -1,0 +1,683 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 2345" font-family="Noto Sans CJK SC,Microsoft YaHei,sans-serif"><rect width="100%" height="100%" fill="#fff"/><text x="24" y="32" fill="#183144" font-size="21">64 格水道 · 什么时候扬帆能跑赢划桨基准</text>
+<text x="24" y="56" fill="#183144" font-size="14">每个方向上行为第 2 天，下行为第 3 天。每 3.2 秒试一次，末尾留白处缺少完整航程。</text>
+<rect x="24" y="72" width="18" height="13" fill="#dde3e7"/>
+<text x="50" y="84" fill="#183144" font-size="14">没达标</text>
+<rect x="166" y="72" width="18" height="13" fill="#7dadce"/>
+<text x="192" y="84" fill="#183144" font-size="14">错过的好风</text>
+<rect x="400" y="72" width="18" height="13" fill="#c16522"/>
+<text x="426" y="84" fill="#183144" font-size="14">看风出发，没达标</text>
+<rect x="580" y="72" width="18" height="13" fill="#007560"/>
+<text x="606" y="84" fill="#183144" font-size="14">看风出发，达标</text>
+<text x="138.0" y="111" fill="#183144" font-size="14">日出</text>
+<text x="325.5" y="111" fill="#183144" font-size="14">正午</text>
+<text x="513.0" y="111" fill="#183144" font-size="14">日落</text>
+<text x="700.5" y="111" fill="#183144" font-size="14">午夜</text>
+<text x="888.0" y="111" fill="#183144" font-size="14">日出</text>
+<text x="24" y="144" fill="#183144" font-size="15">种子 1</text>
+<text x="102" y="144" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="124" width="88" height="12" fill="#dde3e7"/>
+<rect x="240" y="124" width="22" height="12" fill="#7dadce"/>
+<rect x="262" y="124" width="254" height="12" fill="#007560"/>
+<rect x="516" y="124" width="8" height="12" fill="#7dadce"/>
+<rect x="524" y="124" width="378" height="12" fill="#dde3e7"/>
+<rect x="152" y="138" width="90" height="12" fill="#dde3e7"/>
+<rect x="242" y="138" width="20" height="12" fill="#7dadce"/>
+<rect x="262" y="138" width="252" height="12" fill="#007560"/>
+<rect x="514" y="138" width="10" height="12" fill="#7dadce"/>
+<rect x="524" y="138" width="362" height="12" fill="#dde3e7"/>
+<text x="102" y="177" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="157" width="24" height="12" fill="#7dadce"/>
+<rect x="176" y="157" width="428" height="12" fill="#dde3e7"/>
+<rect x="604" y="157" width="298" height="12" fill="#7dadce"/>
+<rect x="152" y="171" width="30" height="12" fill="#7dadce"/>
+<rect x="182" y="171" width="418" height="12" fill="#dde3e7"/>
+<rect x="600" y="171" width="286" height="12" fill="#7dadce"/>
+<rect x="152.0" y="124" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="124" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="124" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="124" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="124" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="219" fill="#183144" font-size="15">种子 2</text>
+<text x="102" y="219" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="199" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="213" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="252" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="232" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="246" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="199" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="199" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="199" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="199" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="199" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="294" fill="#183144" font-size="15">种子 3</text>
+<text x="102" y="294" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="274" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="288" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="327" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="307" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="321" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="274" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="274" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="274" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="274" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="274" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="369" fill="#183144" font-size="15">种子 4</text>
+<text x="102" y="369" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="349" width="60" height="12" fill="#007560"/>
+<rect x="212" y="349" width="6" height="12" fill="#7dadce"/>
+<rect x="218" y="349" width="62" height="12" fill="#dde3e7"/>
+<rect x="280" y="349" width="18" height="12" fill="#7dadce"/>
+<rect x="298" y="349" width="212" height="12" fill="#007560"/>
+<rect x="510" y="349" width="56" height="12" fill="#dde3e7"/>
+<rect x="566" y="349" width="28" height="12" fill="#7dadce"/>
+<rect x="594" y="349" width="232" height="12" fill="#007560"/>
+<rect x="826" y="349" width="70" height="12" fill="#7dadce"/>
+<rect x="896" y="349" width="6" height="12" fill="#007560"/>
+<rect x="152" y="363" width="58" height="12" fill="#007560"/>
+<rect x="210" y="363" width="6" height="12" fill="#7dadce"/>
+<rect x="216" y="363" width="68" height="12" fill="#dde3e7"/>
+<rect x="284" y="363" width="18" height="12" fill="#7dadce"/>
+<rect x="302" y="363" width="206" height="12" fill="#007560"/>
+<rect x="508" y="363" width="54" height="12" fill="#dde3e7"/>
+<rect x="562" y="363" width="30" height="12" fill="#7dadce"/>
+<rect x="592" y="363" width="88" height="12" fill="#007560"/>
+<rect x="680" y="363" width="206" height="12" fill="#7dadce"/>
+<text x="102" y="402" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="382" width="58" height="12" fill="#007560"/>
+<rect x="210" y="382" width="8" height="12" fill="#7dadce"/>
+<rect x="218" y="382" width="60" height="12" fill="#dde3e7"/>
+<rect x="278" y="382" width="12" height="12" fill="#7dadce"/>
+<rect x="290" y="382" width="96" height="12" fill="#007560"/>
+<rect x="386" y="382" width="96" height="12" fill="#7dadce"/>
+<rect x="482" y="382" width="28" height="12" fill="#007560"/>
+<rect x="510" y="382" width="60" height="12" fill="#dde3e7"/>
+<rect x="570" y="382" width="28" height="12" fill="#7dadce"/>
+<rect x="598" y="382" width="304" height="12" fill="#007560"/>
+<rect x="152" y="396" width="56" height="12" fill="#007560"/>
+<rect x="208" y="396" width="10" height="12" fill="#7dadce"/>
+<rect x="218" y="396" width="64" height="12" fill="#dde3e7"/>
+<rect x="282" y="396" width="14" height="12" fill="#7dadce"/>
+<rect x="296" y="396" width="56" height="12" fill="#007560"/>
+<rect x="352" y="396" width="150" height="12" fill="#7dadce"/>
+<rect x="502" y="396" width="64" height="12" fill="#dde3e7"/>
+<rect x="566" y="396" width="28" height="12" fill="#7dadce"/>
+<rect x="594" y="396" width="292" height="12" fill="#007560"/>
+<rect x="152.0" y="349" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="349" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="349" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="349" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="349" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="444" fill="#183144" font-size="15">种子 5</text>
+<text x="102" y="444" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="424" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="438" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="477" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="457" width="360" height="12" fill="#dde3e7"/>
+<rect x="512" y="457" width="30" height="12" fill="#7dadce"/>
+<rect x="542" y="457" width="360" height="12" fill="#dde3e7"/>
+<rect x="152" y="471" width="360" height="12" fill="#dde3e7"/>
+<rect x="512" y="471" width="30" height="12" fill="#7dadce"/>
+<rect x="542" y="471" width="344" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="424" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="424" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="424" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="424" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="424" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="519" fill="#183144" font-size="15">种子 6</text>
+<text x="102" y="519" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="499" width="122" height="12" fill="#dde3e7"/>
+<rect x="274" y="499" width="194" height="12" fill="#7dadce"/>
+<rect x="468" y="499" width="14" height="12" fill="#007560"/>
+<rect x="482" y="499" width="12" height="12" fill="#7dadce"/>
+<rect x="494" y="499" width="408" height="12" fill="#dde3e7"/>
+<rect x="152" y="513" width="144" height="12" fill="#dde3e7"/>
+<rect x="296" y="513" width="170" height="12" fill="#7dadce"/>
+<rect x="466" y="513" width="14" height="12" fill="#007560"/>
+<rect x="480" y="513" width="14" height="12" fill="#7dadce"/>
+<rect x="494" y="513" width="392" height="12" fill="#dde3e7"/>
+<text x="102" y="552" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="532" width="116" height="12" fill="#dde3e7"/>
+<rect x="268" y="532" width="24" height="12" fill="#7dadce"/>
+<rect x="292" y="532" width="184" height="12" fill="#007560"/>
+<rect x="476" y="532" width="14" height="12" fill="#7dadce"/>
+<rect x="490" y="532" width="412" height="12" fill="#dde3e7"/>
+<rect x="152" y="546" width="120" height="12" fill="#dde3e7"/>
+<rect x="272" y="546" width="26" height="12" fill="#7dadce"/>
+<rect x="298" y="546" width="176" height="12" fill="#007560"/>
+<rect x="474" y="546" width="14" height="12" fill="#7dadce"/>
+<rect x="488" y="546" width="398" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="499" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="499" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="499" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="499" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="499" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="594" fill="#183144" font-size="15">种子 7</text>
+<text x="102" y="594" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="574" width="84" height="12" fill="#dde3e7"/>
+<rect x="236" y="574" width="16" height="12" fill="#7dadce"/>
+<rect x="252" y="574" width="246" height="12" fill="#007560"/>
+<rect x="498" y="574" width="8" height="12" fill="#7dadce"/>
+<rect x="506" y="574" width="396" height="12" fill="#dde3e7"/>
+<rect x="152" y="588" width="86" height="12" fill="#dde3e7"/>
+<rect x="238" y="588" width="16" height="12" fill="#7dadce"/>
+<rect x="254" y="588" width="242" height="12" fill="#007560"/>
+<rect x="496" y="588" width="8" height="12" fill="#7dadce"/>
+<rect x="504" y="588" width="382" height="12" fill="#dde3e7"/>
+<text x="102" y="627" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="607" width="38" height="12" fill="#007560"/>
+<rect x="190" y="607" width="8" height="12" fill="#c16522"/>
+<rect x="198" y="607" width="374" height="12" fill="#dde3e7"/>
+<rect x="572" y="607" width="8" height="12" fill="#7dadce"/>
+<rect x="580" y="607" width="322" height="12" fill="#007560"/>
+<rect x="152" y="621" width="40" height="12" fill="#007560"/>
+<rect x="192" y="621" width="8" height="12" fill="#c16522"/>
+<rect x="200" y="621" width="370" height="12" fill="#dde3e7"/>
+<rect x="570" y="621" width="8" height="12" fill="#7dadce"/>
+<rect x="578" y="621" width="308" height="12" fill="#007560"/>
+<rect x="152.0" y="574" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="574" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="574" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="574" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="574" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="669" fill="#183144" font-size="15">种子 8</text>
+<text x="171" y="669" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="713" fill="#183144" font-size="15">种子 9</text>
+<text x="102" y="713" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="693" width="44" height="12" fill="#007560"/>
+<rect x="196" y="693" width="4" height="12" fill="#7dadce"/>
+<rect x="200" y="693" width="36" height="12" fill="#dde3e7"/>
+<rect x="236" y="693" width="12" height="12" fill="#7dadce"/>
+<rect x="248" y="693" width="4" height="12" fill="#007560"/>
+<rect x="252" y="693" width="272" height="12" fill="#7dadce"/>
+<rect x="524" y="693" width="38" height="12" fill="#dde3e7"/>
+<rect x="562" y="693" width="20" height="12" fill="#7dadce"/>
+<rect x="582" y="693" width="320" height="12" fill="#007560"/>
+<rect x="152" y="707" width="46" height="12" fill="#007560"/>
+<rect x="198" y="707" width="2" height="12" fill="#7dadce"/>
+<rect x="200" y="707" width="38" height="12" fill="#dde3e7"/>
+<rect x="238" y="707" width="12" height="12" fill="#7dadce"/>
+<rect x="250" y="707" width="6" height="12" fill="#007560"/>
+<rect x="256" y="707" width="266" height="12" fill="#7dadce"/>
+<rect x="522" y="707" width="38" height="12" fill="#dde3e7"/>
+<rect x="560" y="707" width="20" height="12" fill="#7dadce"/>
+<rect x="580" y="707" width="306" height="12" fill="#007560"/>
+<text x="102" y="746" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="726" width="84" height="12" fill="#dde3e7"/>
+<rect x="236" y="726" width="12" height="12" fill="#7dadce"/>
+<rect x="248" y="726" width="276" height="12" fill="#007560"/>
+<rect x="524" y="726" width="4" height="12" fill="#c16522"/>
+<rect x="528" y="726" width="374" height="12" fill="#dde3e7"/>
+<rect x="152" y="740" width="86" height="12" fill="#dde3e7"/>
+<rect x="238" y="740" width="14" height="12" fill="#7dadce"/>
+<rect x="252" y="740" width="272" height="12" fill="#007560"/>
+<rect x="524" y="740" width="2" height="12" fill="#c16522"/>
+<rect x="526" y="740" width="360" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="693" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="693" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="693" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="693" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="693" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="788" fill="#183144" font-size="15">种子 10</text>
+<text x="171" y="788" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="832" fill="#183144" font-size="15">种子 11</text>
+<text x="102" y="832" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="812" width="466" height="12" fill="#007560"/>
+<rect x="618" y="812" width="284" height="12" fill="#7dadce"/>
+<rect x="152" y="826" width="24" height="12" fill="#7dadce"/>
+<rect x="176" y="826" width="418" height="12" fill="#007560"/>
+<rect x="594" y="826" width="292" height="12" fill="#7dadce"/>
+<text x="102" y="865" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="845" width="36" height="12" fill="#007560"/>
+<rect x="188" y="845" width="70" height="12" fill="#7dadce"/>
+<rect x="258" y="845" width="322" height="12" fill="#dde3e7"/>
+<rect x="580" y="845" width="22" height="12" fill="#7dadce"/>
+<rect x="602" y="845" width="300" height="12" fill="#007560"/>
+<rect x="152" y="859" width="36" height="12" fill="#007560"/>
+<rect x="188" y="859" width="70" height="12" fill="#7dadce"/>
+<rect x="258" y="859" width="326" height="12" fill="#dde3e7"/>
+<rect x="584" y="859" width="16" height="12" fill="#7dadce"/>
+<rect x="600" y="859" width="286" height="12" fill="#007560"/>
+<rect x="152.0" y="812" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="812" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="812" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="812" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="812" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="907" fill="#183144" font-size="15">种子 12</text>
+<text x="102" y="907" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="887" width="90" height="12" fill="#dde3e7"/>
+<rect x="242" y="887" width="20" height="12" fill="#7dadce"/>
+<rect x="262" y="887" width="246" height="12" fill="#007560"/>
+<rect x="508" y="887" width="6" height="12" fill="#7dadce"/>
+<rect x="514" y="887" width="388" height="12" fill="#dde3e7"/>
+<rect x="152" y="901" width="92" height="12" fill="#dde3e7"/>
+<rect x="244" y="901" width="20" height="12" fill="#7dadce"/>
+<rect x="264" y="901" width="244" height="12" fill="#007560"/>
+<rect x="508" y="901" width="6" height="12" fill="#7dadce"/>
+<rect x="514" y="901" width="372" height="12" fill="#dde3e7"/>
+<text x="102" y="940" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="920" width="132" height="12" fill="#dde3e7"/>
+<rect x="284" y="920" width="216" height="12" fill="#7dadce"/>
+<rect x="500" y="920" width="402" height="12" fill="#dde3e7"/>
+<rect x="152" y="934" width="142" height="12" fill="#dde3e7"/>
+<rect x="294" y="934" width="202" height="12" fill="#7dadce"/>
+<rect x="496" y="934" width="390" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="887" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="887" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="887" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="887" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="887" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="982" fill="#183144" font-size="15">种子 13</text>
+<text x="102" y="982" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="962" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="976" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="1015" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="995" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="1009" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="962" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="962" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="962" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="962" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="962" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1057" fill="#183144" font-size="15">种子 14</text>
+<text x="102" y="1057" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1037" width="84" height="12" fill="#dde3e7"/>
+<rect x="236" y="1037" width="18" height="12" fill="#7dadce"/>
+<rect x="254" y="1037" width="270" height="12" fill="#007560"/>
+<rect x="524" y="1037" width="2" height="12" fill="#7dadce"/>
+<rect x="526" y="1037" width="376" height="12" fill="#dde3e7"/>
+<rect x="152" y="1051" width="86" height="12" fill="#dde3e7"/>
+<rect x="238" y="1051" width="20" height="12" fill="#7dadce"/>
+<rect x="258" y="1051" width="262" height="12" fill="#007560"/>
+<rect x="520" y="1051" width="4" height="12" fill="#7dadce"/>
+<rect x="524" y="1051" width="362" height="12" fill="#dde3e7"/>
+<text x="102" y="1090" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1070" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="1084" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="1037" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1037" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1037" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1037" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1037" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1132" fill="#183144" font-size="15">种子 15</text>
+<text x="102" y="1132" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="1112" width="24" height="12" fill="#7dadce"/>
+<rect x="176" y="1112" width="354" height="12" fill="#dde3e7"/>
+<rect x="530" y="1112" width="372" height="12" fill="#7dadce"/>
+<rect x="152" y="1126" width="18" height="12" fill="#7dadce"/>
+<rect x="170" y="1126" width="370" height="12" fill="#dde3e7"/>
+<rect x="540" y="1126" width="346" height="12" fill="#7dadce"/>
+<text x="102" y="1165" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="1145" width="30" height="12" fill="#007560"/>
+<rect x="182" y="1145" width="2" height="12" fill="#7dadce"/>
+<rect x="184" y="1145" width="100" height="12" fill="#dde3e7"/>
+<rect x="284" y="1145" width="12" height="12" fill="#c16522"/>
+<rect x="296" y="1145" width="144" height="12" fill="#007560"/>
+<rect x="440" y="1145" width="20" height="12" fill="#c16522"/>
+<rect x="460" y="1145" width="90" height="12" fill="#dde3e7"/>
+<rect x="550" y="1145" width="66" height="12" fill="#7dadce"/>
+<rect x="616" y="1145" width="278" height="12" fill="#007560"/>
+<rect x="894" y="1145" width="8" height="12" fill="#7dadce"/>
+<rect x="152" y="1159" width="24" height="12" fill="#7dadce"/>
+<rect x="176" y="1159" width="100" height="12" fill="#dde3e7"/>
+<rect x="276" y="1159" width="24" height="12" fill="#c16522"/>
+<rect x="300" y="1159" width="142" height="12" fill="#007560"/>
+<rect x="442" y="1159" width="26" height="12" fill="#c16522"/>
+<rect x="468" y="1159" width="104" height="12" fill="#dde3e7"/>
+<rect x="572" y="1159" width="314" height="12" fill="#7dadce"/>
+<rect x="152.0" y="1112" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1112" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1112" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1112" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1112" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1207" fill="#183144" font-size="15">种子 16</text>
+<text x="102" y="1207" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="1187" width="26" height="12" fill="#007560"/>
+<rect x="178" y="1187" width="6" height="12" fill="#c16522"/>
+<rect x="184" y="1187" width="54" height="12" fill="#dde3e7"/>
+<rect x="238" y="1187" width="14" height="12" fill="#7dadce"/>
+<rect x="252" y="1187" width="272" height="12" fill="#007560"/>
+<rect x="524" y="1187" width="2" height="12" fill="#c16522"/>
+<rect x="526" y="1187" width="92" height="12" fill="#dde3e7"/>
+<rect x="618" y="1187" width="4" height="12" fill="#7dadce"/>
+<rect x="622" y="1187" width="280" height="12" fill="#007560"/>
+<rect x="152" y="1201" width="30" height="12" fill="#007560"/>
+<rect x="182" y="1201" width="8" height="12" fill="#c16522"/>
+<rect x="190" y="1201" width="52" height="12" fill="#dde3e7"/>
+<rect x="242" y="1201" width="16" height="12" fill="#7dadce"/>
+<rect x="258" y="1201" width="266" height="12" fill="#007560"/>
+<rect x="524" y="1201" width="86" height="12" fill="#dde3e7"/>
+<rect x="610" y="1201" width="6" height="12" fill="#7dadce"/>
+<rect x="616" y="1201" width="270" height="12" fill="#007560"/>
+<text x="102" y="1240" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="1220" width="24" height="12" fill="#7dadce"/>
+<rect x="176" y="1220" width="62" height="12" fill="#dde3e7"/>
+<rect x="238" y="1220" width="16" height="12" fill="#7dadce"/>
+<rect x="254" y="1220" width="272" height="12" fill="#007560"/>
+<rect x="526" y="1220" width="104" height="12" fill="#dde3e7"/>
+<rect x="630" y="1220" width="78" height="12" fill="#7dadce"/>
+<rect x="708" y="1220" width="194" height="12" fill="#007560"/>
+<rect x="152" y="1234" width="18" height="12" fill="#007560"/>
+<rect x="170" y="1234" width="10" height="12" fill="#7dadce"/>
+<rect x="180" y="1234" width="62" height="12" fill="#dde3e7"/>
+<rect x="242" y="1234" width="16" height="12" fill="#7dadce"/>
+<rect x="258" y="1234" width="266" height="12" fill="#007560"/>
+<rect x="524" y="1234" width="98" height="12" fill="#dde3e7"/>
+<rect x="622" y="1234" width="80" height="12" fill="#7dadce"/>
+<rect x="702" y="1234" width="184" height="12" fill="#007560"/>
+<rect x="152.0" y="1187" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1187" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1187" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1187" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1187" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1282" fill="#183144" font-size="15">种子 17</text>
+<text x="102" y="1282" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1262" width="34" height="12" fill="#c16522"/>
+<rect x="186" y="1262" width="556" height="12" fill="#dde3e7"/>
+<rect x="742" y="1262" width="160" height="12" fill="#c16522"/>
+<rect x="152" y="1276" width="32" height="12" fill="#c16522"/>
+<rect x="184" y="1276" width="568" height="12" fill="#dde3e7"/>
+<rect x="752" y="1276" width="134" height="12" fill="#c16522"/>
+<text x="102" y="1315" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1295" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="1309" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="1262" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1262" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1262" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1262" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1262" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1357" fill="#183144" font-size="15">种子 18</text>
+<text x="102" y="1357" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1337" width="102" height="12" fill="#dde3e7"/>
+<rect x="254" y="1337" width="20" height="12" fill="#7dadce"/>
+<rect x="274" y="1337" width="240" height="12" fill="#007560"/>
+<rect x="514" y="1337" width="388" height="12" fill="#dde3e7"/>
+<rect x="152" y="1351" width="102" height="12" fill="#dde3e7"/>
+<rect x="254" y="1351" width="24" height="12" fill="#7dadce"/>
+<rect x="278" y="1351" width="236" height="12" fill="#007560"/>
+<rect x="514" y="1351" width="372" height="12" fill="#dde3e7"/>
+<text x="102" y="1390" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1370" width="20" height="12" fill="#7dadce"/>
+<rect x="172" y="1370" width="458" height="12" fill="#dde3e7"/>
+<rect x="630" y="1370" width="272" height="12" fill="#7dadce"/>
+<rect x="152" y="1384" width="22" height="12" fill="#7dadce"/>
+<rect x="174" y="1384" width="454" height="12" fill="#dde3e7"/>
+<rect x="628" y="1384" width="258" height="12" fill="#7dadce"/>
+<rect x="152.0" y="1337" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1337" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1337" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1337" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1337" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1432" fill="#183144" font-size="15">种子 19</text>
+<text x="171" y="1432" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="1476" fill="#183144" font-size="15">种子 20</text>
+<text x="102" y="1476" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1456" width="84" height="12" fill="#dde3e7"/>
+<rect x="236" y="1456" width="28" height="12" fill="#7dadce"/>
+<rect x="264" y="1456" width="252" height="12" fill="#007560"/>
+<rect x="516" y="1456" width="6" height="12" fill="#7dadce"/>
+<rect x="522" y="1456" width="240" height="12" fill="#dde3e7"/>
+<rect x="762" y="1456" width="140" height="12" fill="#7dadce"/>
+<rect x="152" y="1470" width="16" height="12" fill="#7dadce"/>
+<rect x="168" y="1470" width="70" height="12" fill="#dde3e7"/>
+<rect x="238" y="1470" width="28" height="12" fill="#7dadce"/>
+<rect x="266" y="1470" width="250" height="12" fill="#007560"/>
+<rect x="516" y="1470" width="6" height="12" fill="#7dadce"/>
+<rect x="522" y="1470" width="218" height="12" fill="#dde3e7"/>
+<rect x="740" y="1470" width="146" height="12" fill="#7dadce"/>
+<text x="102" y="1509" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1489" width="10" height="12" fill="#007560"/>
+<rect x="162" y="1489" width="6" height="12" fill="#7dadce"/>
+<rect x="168" y="1489" width="62" height="12" fill="#dde3e7"/>
+<rect x="230" y="1489" width="14" height="12" fill="#7dadce"/>
+<rect x="244" y="1489" width="278" height="12" fill="#007560"/>
+<rect x="522" y="1489" width="4" height="12" fill="#c16522"/>
+<rect x="526" y="1489" width="162" height="12" fill="#dde3e7"/>
+<rect x="688" y="1489" width="70" height="12" fill="#7dadce"/>
+<rect x="758" y="1489" width="144" height="12" fill="#007560"/>
+<rect x="152" y="1503" width="18" height="12" fill="#007560"/>
+<rect x="170" y="1503" width="4" height="12" fill="#7dadce"/>
+<rect x="174" y="1503" width="58" height="12" fill="#dde3e7"/>
+<rect x="232" y="1503" width="14" height="12" fill="#7dadce"/>
+<rect x="246" y="1503" width="276" height="12" fill="#007560"/>
+<rect x="522" y="1503" width="4" height="12" fill="#c16522"/>
+<rect x="526" y="1503" width="148" height="12" fill="#dde3e7"/>
+<rect x="674" y="1503" width="66" height="12" fill="#7dadce"/>
+<rect x="740" y="1503" width="146" height="12" fill="#007560"/>
+<rect x="152.0" y="1456" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1456" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1456" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1456" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1456" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1551" fill="#183144" font-size="15">种子 21</text>
+<text x="102" y="1551" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="1531" width="18" height="12" fill="#007560"/>
+<rect x="170" y="1531" width="22" height="12" fill="#7dadce"/>
+<rect x="192" y="1531" width="36" height="12" fill="#dde3e7"/>
+<rect x="228" y="1531" width="292" height="12" fill="#7dadce"/>
+<rect x="520" y="1531" width="4" height="12" fill="#007560"/>
+<rect x="524" y="1531" width="2" height="12" fill="#c16522"/>
+<rect x="526" y="1531" width="44" height="12" fill="#dde3e7"/>
+<rect x="570" y="1531" width="32" height="12" fill="#7dadce"/>
+<rect x="602" y="1531" width="10" height="12" fill="#007560"/>
+<rect x="612" y="1531" width="14" height="12" fill="#7dadce"/>
+<rect x="626" y="1531" width="2" height="12" fill="#007560"/>
+<rect x="628" y="1531" width="16" height="12" fill="#7dadce"/>
+<rect x="644" y="1531" width="258" height="12" fill="#007560"/>
+<rect x="152" y="1545" width="14" height="12" fill="#007560"/>
+<rect x="166" y="1545" width="30" height="12" fill="#7dadce"/>
+<rect x="196" y="1545" width="36" height="12" fill="#dde3e7"/>
+<rect x="232" y="1545" width="286" height="12" fill="#7dadce"/>
+<rect x="518" y="1545" width="6" height="12" fill="#007560"/>
+<rect x="524" y="1545" width="46" height="12" fill="#dde3e7"/>
+<rect x="570" y="1545" width="32" height="12" fill="#7dadce"/>
+<rect x="602" y="1545" width="8" height="12" fill="#007560"/>
+<rect x="610" y="1545" width="14" height="12" fill="#7dadce"/>
+<rect x="624" y="1545" width="2" height="12" fill="#007560"/>
+<rect x="626" y="1545" width="14" height="12" fill="#7dadce"/>
+<rect x="640" y="1545" width="246" height="12" fill="#007560"/>
+<text x="102" y="1584" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="1564" width="76" height="12" fill="#dde3e7"/>
+<rect x="228" y="1564" width="18" height="12" fill="#7dadce"/>
+<rect x="246" y="1564" width="272" height="12" fill="#007560"/>
+<rect x="518" y="1564" width="4" height="12" fill="#7dadce"/>
+<rect x="522" y="1564" width="380" height="12" fill="#dde3e7"/>
+<rect x="152" y="1578" width="78" height="12" fill="#dde3e7"/>
+<rect x="230" y="1578" width="16" height="12" fill="#7dadce"/>
+<rect x="246" y="1578" width="270" height="12" fill="#007560"/>
+<rect x="516" y="1578" width="4" height="12" fill="#7dadce"/>
+<rect x="520" y="1578" width="366" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="1531" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1531" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1531" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1531" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1531" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1626" fill="#183144" font-size="15">种子 22</text>
+<text x="171" y="1626" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="1670" fill="#183144" font-size="15">种子 23</text>
+<text x="102" y="1670" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1650" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="1664" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="1703" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1683" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="1697" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="1650" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1650" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1650" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1650" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1650" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1745" fill="#183144" font-size="15">种子 24</text>
+<text x="171" y="1745" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="1789" fill="#183144" font-size="15">种子 25</text>
+<text x="171" y="1789" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="1833" fill="#183144" font-size="15">种子 26</text>
+<text x="102" y="1833" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="1813" width="28" height="12" fill="#007560"/>
+<rect x="180" y="1813" width="8" height="12" fill="#c16522"/>
+<rect x="188" y="1813" width="36" height="12" fill="#dde3e7"/>
+<rect x="224" y="1813" width="10" height="12" fill="#7dadce"/>
+<rect x="234" y="1813" width="302" height="12" fill="#007560"/>
+<rect x="536" y="1813" width="100" height="12" fill="#dde3e7"/>
+<rect x="636" y="1813" width="2" height="12" fill="#7dadce"/>
+<rect x="638" y="1813" width="264" height="12" fill="#007560"/>
+<rect x="152" y="1827" width="30" height="12" fill="#007560"/>
+<rect x="182" y="1827" width="6" height="12" fill="#c16522"/>
+<rect x="188" y="1827" width="36" height="12" fill="#dde3e7"/>
+<rect x="224" y="1827" width="12" height="12" fill="#7dadce"/>
+<rect x="236" y="1827" width="298" height="12" fill="#007560"/>
+<rect x="534" y="1827" width="2" height="12" fill="#c16522"/>
+<rect x="536" y="1827" width="94" height="12" fill="#dde3e7"/>
+<rect x="630" y="1827" width="4" height="12" fill="#7dadce"/>
+<rect x="634" y="1827" width="252" height="12" fill="#007560"/>
+<text x="102" y="1866" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="1846" width="28" height="12" fill="#007560"/>
+<rect x="180" y="1846" width="2" height="12" fill="#7dadce"/>
+<rect x="182" y="1846" width="54" height="12" fill="#dde3e7"/>
+<rect x="236" y="1846" width="292" height="12" fill="#7dadce"/>
+<rect x="528" y="1846" width="114" height="12" fill="#dde3e7"/>
+<rect x="642" y="1846" width="36" height="12" fill="#7dadce"/>
+<rect x="678" y="1846" width="224" height="12" fill="#007560"/>
+<rect x="152" y="1860" width="32" height="12" fill="#007560"/>
+<rect x="184" y="1860" width="50" height="12" fill="#dde3e7"/>
+<rect x="234" y="1860" width="294" height="12" fill="#7dadce"/>
+<rect x="528" y="1860" width="108" height="12" fill="#dde3e7"/>
+<rect x="636" y="1860" width="36" height="12" fill="#7dadce"/>
+<rect x="672" y="1860" width="214" height="12" fill="#007560"/>
+<rect x="152.0" y="1813" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1813" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1813" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1813" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1813" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1908" fill="#183144" font-size="15">种子 27</text>
+<text x="102" y="1908" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="1888" width="32" height="12" fill="#007560"/>
+<rect x="184" y="1888" width="4" height="12" fill="#7dadce"/>
+<rect x="188" y="1888" width="38" height="12" fill="#dde3e7"/>
+<rect x="226" y="1888" width="300" height="12" fill="#7dadce"/>
+<rect x="526" y="1888" width="52" height="12" fill="#dde3e7"/>
+<rect x="578" y="1888" width="20" height="12" fill="#7dadce"/>
+<rect x="598" y="1888" width="304" height="12" fill="#007560"/>
+<rect x="152" y="1902" width="38" height="12" fill="#007560"/>
+<rect x="190" y="1902" width="2" height="12" fill="#7dadce"/>
+<rect x="192" y="1902" width="36" height="12" fill="#dde3e7"/>
+<rect x="228" y="1902" width="298" height="12" fill="#7dadce"/>
+<rect x="526" y="1902" width="50" height="12" fill="#dde3e7"/>
+<rect x="576" y="1902" width="18" height="12" fill="#7dadce"/>
+<rect x="594" y="1902" width="292" height="12" fill="#007560"/>
+<text x="102" y="1941" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="1921" width="32" height="12" fill="#007560"/>
+<rect x="184" y="1921" width="2" height="12" fill="#7dadce"/>
+<rect x="186" y="1921" width="38" height="12" fill="#dde3e7"/>
+<rect x="224" y="1921" width="12" height="12" fill="#7dadce"/>
+<rect x="236" y="1921" width="294" height="12" fill="#007560"/>
+<rect x="530" y="1921" width="2" height="12" fill="#c16522"/>
+<rect x="532" y="1921" width="46" height="12" fill="#dde3e7"/>
+<rect x="578" y="1921" width="22" height="12" fill="#7dadce"/>
+<rect x="600" y="1921" width="222" height="12" fill="#007560"/>
+<rect x="822" y="1921" width="80" height="12" fill="#7dadce"/>
+<rect x="152" y="1935" width="26" height="12" fill="#7dadce"/>
+<rect x="178" y="1935" width="12" height="12" fill="#007560"/>
+<rect x="190" y="1935" width="2" height="12" fill="#7dadce"/>
+<rect x="192" y="1935" width="34" height="12" fill="#dde3e7"/>
+<rect x="226" y="1935" width="12" height="12" fill="#7dadce"/>
+<rect x="238" y="1935" width="290" height="12" fill="#007560"/>
+<rect x="528" y="1935" width="2" height="12" fill="#c16522"/>
+<rect x="530" y="1935" width="46" height="12" fill="#dde3e7"/>
+<rect x="576" y="1935" width="18" height="12" fill="#7dadce"/>
+<rect x="594" y="1935" width="94" height="12" fill="#007560"/>
+<rect x="688" y="1935" width="198" height="12" fill="#7dadce"/>
+<rect x="152.0" y="1888" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1888" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1888" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1888" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1888" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="1983" fill="#183144" font-size="15">种子 28</text>
+<text x="102" y="1983" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="1963" width="380" height="12" fill="#dde3e7"/>
+<rect x="532" y="1963" width="40" height="12" fill="#7dadce"/>
+<rect x="572" y="1963" width="330" height="12" fill="#dde3e7"/>
+<rect x="152" y="1977" width="380" height="12" fill="#dde3e7"/>
+<rect x="532" y="1977" width="40" height="12" fill="#7dadce"/>
+<rect x="572" y="1977" width="314" height="12" fill="#dde3e7"/>
+<text x="102" y="2016" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="1996" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="2010" width="734" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="1963" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="1963" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="1963" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="1963" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="1963" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="2058" fill="#183144" font-size="15">种子 29</text>
+<text x="171" y="2058" fill="#183144" font-size="14">调查范围内未找到合格水道</text>
+<text x="24" y="2102" fill="#183144" font-size="15">种子 30</text>
+<text x="102" y="2102" fill="#183144" font-size="14">向南</text>
+<rect x="152" y="2082" width="130" height="12" fill="#dde3e7"/>
+<rect x="282" y="2082" width="30" height="12" fill="#c16522"/>
+<rect x="312" y="2082" width="8" height="12" fill="#007560"/>
+<rect x="320" y="2082" width="26" height="12" fill="#7dadce"/>
+<rect x="346" y="2082" width="144" height="12" fill="#007560"/>
+<rect x="490" y="2082" width="6" height="12" fill="#7dadce"/>
+<rect x="496" y="2082" width="406" height="12" fill="#dde3e7"/>
+<rect x="152" y="2096" width="130" height="12" fill="#dde3e7"/>
+<rect x="282" y="2096" width="26" height="12" fill="#c16522"/>
+<rect x="308" y="2096" width="2" height="12" fill="#dde3e7"/>
+<rect x="310" y="2096" width="50" height="12" fill="#7dadce"/>
+<rect x="360" y="2096" width="130" height="12" fill="#007560"/>
+<rect x="490" y="2096" width="6" height="12" fill="#7dadce"/>
+<rect x="496" y="2096" width="390" height="12" fill="#dde3e7"/>
+<text x="102" y="2135" fill="#183144" font-size="14">向北</text>
+<rect x="152" y="2115" width="186" height="12" fill="#dde3e7"/>
+<rect x="338" y="2115" width="100" height="12" fill="#7dadce"/>
+<rect x="438" y="2115" width="464" height="12" fill="#dde3e7"/>
+<rect x="152" y="2129" width="184" height="12" fill="#dde3e7"/>
+<rect x="336" y="2129" width="104" height="12" fill="#7dadce"/>
+<rect x="440" y="2129" width="446" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="2082" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="2082" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="2082" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="2082" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="2082" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="2177" fill="#183144" font-size="15">种子 31</text>
+<text x="102" y="2177" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="2157" width="750" height="12" fill="#dde3e7"/>
+<rect x="152" y="2171" width="734" height="12" fill="#dde3e7"/>
+<text x="102" y="2210" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="2190" width="34" height="12" fill="#7dadce"/>
+<rect x="186" y="2190" width="348" height="12" fill="#007560"/>
+<rect x="534" y="2190" width="18" height="12" fill="#7dadce"/>
+<rect x="552" y="2190" width="120" height="12" fill="#dde3e7"/>
+<rect x="672" y="2190" width="230" height="12" fill="#7dadce"/>
+<rect x="152" y="2204" width="54" height="12" fill="#7dadce"/>
+<rect x="206" y="2204" width="326" height="12" fill="#007560"/>
+<rect x="532" y="2204" width="14" height="12" fill="#7dadce"/>
+<rect x="546" y="2204" width="132" height="12" fill="#dde3e7"/>
+<rect x="678" y="2204" width="208" height="12" fill="#7dadce"/>
+<rect x="152.0" y="2157" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="2157" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="2157" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="2157" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="2157" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="2252" fill="#183144" font-size="15">种子 32</text>
+<text x="102" y="2252" fill="#183144" font-size="14">向东</text>
+<rect x="152" y="2232" width="290" height="12" fill="#dde3e7"/>
+<rect x="442" y="2232" width="46" height="12" fill="#7dadce"/>
+<rect x="488" y="2232" width="414" height="12" fill="#dde3e7"/>
+<rect x="152" y="2246" width="276" height="12" fill="#dde3e7"/>
+<rect x="428" y="2246" width="68" height="12" fill="#7dadce"/>
+<rect x="496" y="2246" width="390" height="12" fill="#dde3e7"/>
+<text x="102" y="2285" fill="#183144" font-size="14">向西</text>
+<rect x="152" y="2265" width="88" height="12" fill="#dde3e7"/>
+<rect x="240" y="2265" width="20" height="12" fill="#7dadce"/>
+<rect x="260" y="2265" width="234" height="12" fill="#007560"/>
+<rect x="494" y="2265" width="10" height="12" fill="#7dadce"/>
+<rect x="504" y="2265" width="398" height="12" fill="#dde3e7"/>
+<rect x="152" y="2279" width="86" height="12" fill="#dde3e7"/>
+<rect x="238" y="2279" width="16" height="12" fill="#7dadce"/>
+<rect x="254" y="2279" width="238" height="12" fill="#007560"/>
+<rect x="492" y="2279" width="12" height="12" fill="#7dadce"/>
+<rect x="504" y="2279" width="382" height="12" fill="#dde3e7"/>
+<rect x="152.0" y="2232" width="1" height="61" fill="#93a6b1"/>
+<rect x="339.5" y="2232" width="1" height="61" fill="#93a6b1"/>
+<rect x="527.0" y="2232" width="1" height="61" fill="#93a6b1"/>
+<rect x="714.5" y="2232" width="1" height="61" fill="#93a6b1"/>
+<rect x="902.0" y="2232" width="1" height="61" fill="#93a6b1"/>
+<text x="24" y="2325" fill="#183144" font-size="14">试验规则为起点风速至少 0.70 m/s，吹向前方或正侧方。达标要求自动调帆、全程不划桨，在 556 刻内到达。</text></svg>

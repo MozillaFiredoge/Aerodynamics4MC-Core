@@ -1,9 +1,9 @@
 mod.id = "aerodynamics4mc"
 mod.name = "Aerodynamics4MC"
 mod.group = "com"
-mod.version = "0.2.3"
+mod.version = "0.3.0"
 mod.channel_tag = ""
-mod.description = "Real-time aerodynamics capture and visualization."
+mod.description = "Wind tunnels, sailing and weather driven by real-time airflow in Minecraft."
 mod.authors = ["MozillaFiredoge"]
 mod.contributors = ["RazorPlay01"]
 mod.inception_year = "2026"

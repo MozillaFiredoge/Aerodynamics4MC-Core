@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Run coarse-grid concurrency, weather layout and atmosphere contracts on an isolated NeoForge 1.21.1 server."""
+"""Check the fan workshop, survival wind tunnel, sailing, crafting, coarse-grid concurrency and weather on an isolated NeoForge 1.21.1 server."""
 import argparse
+import csv
+import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -11,10 +14,39 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--skip-build", action="store_true", help="Use an already built jar and server launch arguments")
+parser.add_argument("--weather-origin", choices=("flat", "cove", "natural", "worldgen"),
+                    help="Run the terrain probe and thermal weather integration tests in a disposable world")
+parser.add_argument("--wind-seed", type=int, metavar="SEED",
+                    help="Measure natural wind at a survival spawn and run a paired water-surface experiment")
+parser.add_argument("--wind-only", action="store_true", help="With --wind-seed, omit the artificial lake control")
+parser.add_argument("--weather-days", type=int, metavar="N",
+                    help="Run 1–30 full diurnal cycles on the bay and verify both grids, ledgers and restarts")
+parser.add_argument("--prepare-passage", type=Path, metavar="DIR",
+                    help="Package a fresh --passage map after simulating its morning from sunrise")
 args = parser.parse_args()
+if args.wind_only and args.wind_seed is None:
+    parser.error("--wind-only requires --wind-seed")
+if args.wind_seed is not None:
+    if args.weather_origin or args.weather_days is not None or args.prepare_passage:
+        parser.error("--wind-seed needs a separate run")
+    if not -(1 << 63) <= args.wind_seed < (1 << 63) or args.wind_seed == 0:
+        parser.error("Choose a nonzero signed 64-bit seed")
+    args.weather_origin = "resource"
+if args.prepare_passage:
+    if args.weather_origin or args.weather_days is not None:
+        parser.error("--prepare-passage is a separate run")
+    args.weather_origin = "passage"
+    args.prepare_passage = args.prepare_passage.resolve()
+    mode = Path("aerodynamics4mc/weather/mode_minecraft_overworld.txt")
+    if not (args.prepare_passage / mode).is_file() or (args.prepare_passage / mode).read_text().strip() != "natural":
+        parser.error("Supply a newly generated --passage directory")
+if args.weather_days is not None:
+    if args.weather_origin or not 1 <= args.weather_days <= 30:
+        parser.error("--weather-days needs 1–30 days and a separate run from --weather-origin")
+    args.weather_origin = "natural"
 variant = root / "versions/1.21.1-neoforge"
 if not args.skip_build:
-    subprocess.run([str(root / "gradlew"), ":1.21.1-neoforge:jar",
+    subprocess.run([str(root / "gradlew"), ":1.21.1-neoforge:jar", ":1.21.1-neoforge:contentJar",
                     ":1.21.1-neoforge:createServerLaunchScript"], cwd=root, check=True)
 properties = (root / "stonecutter.properties.toml").read_text()
 version = re.search(r'^mod.version\s*=\s*"([^"]+)"', properties, re.M)[1]
@@ -23,10 +55,11 @@ suffix = "" if os.environ.get("MOD_IS_RELEASE", "").lower() == "true" else "-SNA
 artifact = variant / f"build/libs/aerodynamics4mc-{version}{channel}-neoforge+1.21.1{suffix}.jar"
 if not artifact.is_file():
     raise SystemExit(f"Core jar missing; build first: {artifact}")
+content = artifact.with_name(artifact.name.replace("aerodynamics4mc-", "aerodynamics4mc-content-", 1))
 dev = variant / "build/moddev"
 classpath = (dev / "serverRunClasspath.txt").read_text().splitlines()[1]
 merged = next((dev / "artifacts").glob("neoforge-*-merged.jar"))
-report_root = root / "build/reports/coarse-grid-runtime"
+report_root = root / "build/reports" / ("weather-origin" if args.weather_origin else "coarse-grid-runtime")
 report_root.mkdir(parents=True, exist_ok=True)
 # Retain logs and source injection separately from all release artifacts and player saves.
 work = Path(tempfile.mkdtemp(prefix="run-", dir=report_root))
@@ -34,29 +67,42 @@ classes, addon, server = work / "classes", work / "addon", work / "server"
 classes.mkdir()
 (addon / "META-INF").mkdir(parents=True)
 (server / "mods").mkdir(parents=True)
-compile_classpath = classpath + ":" + str(merged)
+shutil.copy2(content, server / "mods" / content.name)
+compile_classpath = classpath + ":" + str(merged) + ":" + str(content)
+checks = ["ContentRecipesRuntimeTest", "ChimneyRuntimeTest", "CoarseGridConcurrencyTest", "WeatherAtmosphereRuntimeTest", "WindSpeedRuntimeTest"]
+sources = checks + ["SailingRuntimeTest", "WindTunnelRuntimeTest"]
+if args.wind_seed is not None:
+    checks = ["WindResourceRuntimeTest", "ContentRecipesRuntimeTest"]
+    sources = checks + ["SailingRuntimeTest", "WindTunnelRuntimeTest"]
+elif args.weather_days or args.prepare_passage:
+    checks = sources = ["WeatherDaysRuntimeTest"]
+elif args.weather_origin == "worldgen":
+    checks = sources = ["WorldgenWeatherRuntimeTest"]
+elif args.weather_origin:
+    checks = ["WeatherOriginProbe", "ThermalWeatherRuntimeTest"]
+    sources = checks + ["SpatialWeatherRuntimeTest"]
 subprocess.run(["javac", "-proc:none", "-cp", compile_classpath, "-d", str(classes),
-                str(root / "tools/tests/CoarseGridConcurrencyTest.java"),
-                str(root / "tools/tests/WeatherAtmosphereRuntimeTest.java"),
-                str(root / "tools/tests/WindSpeedRuntimeTest.java")], check=True)
+                *(str(root / "tools/tests" / f"{name}.java") for name in sources)], check=True)
 wrapper = work / "IssueTests.java"
 wrapper.write_text('''package a4mc.issuetests;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import com.aerodynamics4mc.runtime.CoarseGridConcurrencyTest;
-import com.aerodynamics4mc.runtime.WeatherAtmosphereRuntimeTest;
-import com.aerodynamics4mc.runtime.WindSpeedRuntimeTest;
+import com.aerodynamics4mc.runtime.*;
 @Mod("a4mc_issue_tests")
 public class IssueTests {
  public IssueTests(){NeoForge.EVENT_BUS.addListener(this::started);}
  void started(ServerStartedEvent event){
-  try {CoarseGridConcurrencyTest.run(event.getServer().overworld());WeatherAtmosphereRuntimeTest.run(event.getServer().overworld());WindSpeedRuntimeTest.run(event.getServer().overworld());java.nio.file.Files.writeString(java.nio.file.Path.of("result.txt"),"PASS\\n");}
+  try {
+   var level = event.getServer().overworld();
+   // RUN_CHECKS
+   java.nio.file.Files.writeString(java.nio.file.Path.of("result.txt"),"PASS\\n");
+  }
   catch(Throwable e){e.printStackTrace();try{java.nio.file.Files.writeString(java.nio.file.Path.of("result.txt"),"FAIL: "+e);}catch(Exception ignored){}}
   event.getServer().halt(false);
  }
 }
-''')
+'''.replace('// RUN_CHECKS', '\n   '.join(f'{name}.run(level);' for name in checks)))
 subprocess.run(["javac", "-proc:none", "-cp", compile_classpath + ":" + str(classes),
                 "-d", str(addon), str(wrapper)], check=True)
 (addon / "META-INF/neoforge.mods.toml").write_text('''modLoader="javafml"
@@ -69,11 +115,10 @@ displayName="Coarse grid concurrency contracts"
 ''')
 # The contract class uses package access; put it into the temporary core copy to avoid module split packages.
 with zipfile.ZipFile(artifact) as source, zipfile.ZipFile(server / "mods/core.jar", "w", zipfile.ZIP_DEFLATED) as output:
-    seen = set()
+    if len(source.namelist()) != len(set(source.namelist())):
+        raise SystemExit(f"Duplicate entries in Core jar: {artifact}")
     for item in source.infolist():
-        if item.filename not in seen:
-            output.writestr(item, source.read(item))
-            seen.add(item.filename)
+        output.writestr(item, source.read(item))
     for item in classes.rglob("*.class"):
         output.write(item, item.relative_to(classes).as_posix())
 subprocess.run(["jar", "cf", str(server / "mods/contracts.jar"), "-C", str(addon), "."], check=True)
@@ -83,19 +128,105 @@ clean = ":".join(p for p in classpath.split(":") if not any(x in p for x in
 cp_file = work / "classpath.txt"
 cp_file.write_text("-classpath\n" + clean)
 (server / "eula.txt").write_text("eula=true\n")
-(server / "server.properties").write_text("online-mode=false\nserver-ip=127.0.0.1\nserver-port=25579\n"
-                                         "view-distance=2\nsimulation-distance=2\ngenerate-structures=false\n")
+port = 0 if args.weather_origin else 25579
+properties = (f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\n"
+              "view-distance=2\nsimulation-distance=2\n")
+if args.wind_seed is not None:
+    properties += f"level-seed={args.wind_seed}\ngamemode=survival\nmax-tick-time=-1\n"
+elif args.weather_origin == "worldgen":
+    properties += "level-seed=4803728757851384643\n"
+else:
+    properties += ('generate-structures=false\nlevel-type=minecraft:flat\n'
+                   'generator-settings={"biome":"minecraft:plains","layers":'
+                   '[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},'
+                   '{"block":"minecraft:grass_block","height":1}]}\n')
+(server / "server.properties").write_text(properties)
+if args.weather_days:
+    # This fixture advances many days inside one synthetic server tick.
+    with (server / "server.properties").open("a") as config:
+        config.write("max-tick-time=-1\n")
+if args.weather_origin == "flat":
+    with (server / "server.properties").open("a") as config:
+        config.write("level-seed=4803728757851384643\n")
+elif args.prepare_passage:
+    # Only the generated map data is needed. Never run in or modify the source.
+    src = args.prepare_passage
+    inputs = [Path("level.dat"), mode, *(file.relative_to(src) for file in sorted((src / "region").glob("*.mca")))]
+    if len(inputs) == 2:
+        parser.error("Missing passage region files")
+    for name in inputs:
+        dest = server / "world" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src / name, dest)
+elif args.weather_origin in ("cove", "natural"):
+    edition = "Natural" if args.weather_origin == "natural" else "Downpour"
+    with zipfile.ZipFile(root / f"examples/windward-cove/Windward-Cove-{edition}.zip") as save:
+        world = server / "world"
+        for item in save.infolist():
+            target = world / Path(item.filename).relative_to(f"Windward Cove - {edition}")
+            if not target.resolve().is_relative_to(world.resolve()):
+                raise ValueError(f"Unexpected map path: {item.filename}")
+            if not item.is_dir():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(save.read(item))
 log = work / "console.log"
 print(f"Running isolated server; report: {work}", flush=True)
+vm = ["-Xmx1408m", "-XX:ActiveProcessorCount=3"] if args.wind_seed is not None else ["-Xmx2G"]
+if args.wind_only:
+    vm.append("-Da4mc.test.windOnly=true")
 with log.open("w") as output:
-    completed = subprocess.run(["java", "-Xmx2G", "@" + str(cp_file), "@" + str(dev / "serverRunVmArgs.txt"),
+    completed = subprocess.run(["java", *vm, f"-Da4mc.test.days={args.weather_days or 0}", "@" + str(cp_file), "@" + str(dev / "serverRunVmArgs.txt"),
                                "net.neoforged.devlaunch.Main", "@" + str(dev / "serverRunProgramArgs.txt"), "nogui"],
-                              cwd=server, stdout=output, stderr=subprocess.STDOUT, timeout=180)
+                              cwd=server, stdout=output, stderr=subprocess.STDOUT, timeout=900 if args.wind_seed is not None else 180 + 120 * (args.weather_days or 0))
 result = server / "result.txt"
 if completed.returncode or not result.exists() or result.read_text().strip() != "PASS":
     print("\n".join(log.read_text().splitlines()[-50:]))
-    raise SystemExit(f"Grid concurrency contracts failed; see {log}")
+    raise SystemExit(f"Isolated server check failed; see {log}")
 for line in log.read_text().splitlines():
-    if "COARSE_GRID_" in line:
+    if line.startswith(("ORIGIN ", "THERMAL ", "RESOURCE ")) or any(tag in line for tag in ("CHIMNEY_PASS", "COARSE_GRID_", "CONTENT_RECIPES_PASS", "WIND_TUNNEL_PASS", "SAILING_PASS", "WORKSHOP_PASS")):
         print(line)
+if args.weather_origin == "worldgen":
+    # A transient load could disappear from the runtime chunk count. Also
+    # check on disk, after shutdown, over both full background windows.
+    for x, z in ((131072, -98304), (-163840, 196608)):
+        for region in (server / "world/region").glob("r.*.*.mca"):
+            _, rx, rz, _ = region.name.split(".")
+            if abs(int(rx) - x // 512) <= 11 and abs(int(rz) - z // 512) <= 11:
+                raise SystemExit(f"Unexpected remote chunk data: {region}")
+    with (server / "terrain.csv").open(newline="") as csv_file:
+        cells, frames = [], {}
+        for row in csv.DictReader(csv_file):
+            tick = int(row["tick"])
+            cell = [int(float(row[key])) for key in ("x", "z", "height", "wet")]
+            frame = frames.setdefault(tick, [])
+            if tick == 0:
+                cells.append(cell)
+            elif cell != cells[len(frame)]:
+                raise ValueError("Terrain coordinates changed between samples")
+            frame.append([round(float(row[key]), 4) for key in ("east", "south", "airK", "surfaceK", "rainMmHour")])
+    if list(frames) != list(range(0, 2049, 128)) or any(len(f) != 33 * 33 for f in frames.values()):
+        raise ValueError("Missing samples in Overworld terrain report")
+    report = work / "Overworld.html"
+    template = (root / "tools/weather-terrain.html").read_text(encoding="utf-8")
+    data = json.dumps(dict(cells=cells, frames=frames), allow_nan=False, separators=(",", ":"))
+    report.write_text(template.replace("__DATA__", data), encoding="utf-8")
+    print(f"Terrain samples and local wind: {server / 'terrain.csv'}")
+    print(f"Overworld report: {report}")
 print(f"PASS; report: {log}")
+
+if args.weather_days:
+    with (server / "coast.csv").open(newline="") as samples:
+        rows = [{key: float(value) for key, value in row.items()} for row in csv.DictReader(samples)]
+    journal = work / "Weather-Journal.html"
+    template = (root / "tools/weather-journal.html").read_text(encoding="utf-8")
+    journal.write_text(template.replace("__DATA__", json.dumps(rows, allow_nan=False, separators=(",", ":"))),
+                       encoding="utf-8")
+    print(f"Weather time series: {server / 'coast.csv'}")
+    print(f"Weather journal: {journal}")
+elif args.prepare_passage:
+    package = work / "Windward-Cove-Passage.zip"
+    with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as saved:
+        for name in inputs:
+            saved.write(src / name, f"Windward Cove - Passage/{name}")
+        saved.write(server / "long-run/morning.bin", "Windward Cove - Passage/aerodynamics4mc/weather/atmosphere_minecraft_overworld.bin")
+    print(f"Prepared survival save: {package}")

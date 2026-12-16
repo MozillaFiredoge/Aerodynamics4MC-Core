@@ -1,11 +1,6 @@
 package com.aerodynamics4mc.officialcontent.client;
 
-import com.aerodynamics4mc.api.AeroWindSample;
-import com.aerodynamics4mc.api.SamplePolicy;
-import com.aerodynamics4mc.api.client.minecraft.AeroMinecraftClientWindApi;
-import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import com.aerodynamics4mc.client.AeroClientMod;
-import com.aerodynamics4mc.client.ClientCinematicWind;
 import com.aerodynamics4mc.particle.ModParticles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,7 +17,6 @@ public final class GroundDustWindController {
     private static final double MIN_DUST_WIND_METERS_PER_SECOND = 3.0;
     private static final double MAX_DUST_WIND_METERS_PER_SECOND = 18.0;
     private static final double METERS_PER_SECOND_TO_BLOCKS_PER_TICK = 1.0 / 20.0;
-    private static final double WIND_SMOOTHING = 0.18;
     private static final double MAX_SPAWN_BUDGET = 8.0;
     private static final int MAX_PARTICLES_PER_TICK = 4;
     private static final int MAX_SURFACE_ATTEMPTS = 10;
@@ -30,7 +24,6 @@ public final class GroundDustWindController {
     private final RandomSource random = RandomSource.create();
     private ClientLevel lastLevel;
     private long lastTick = Long.MIN_VALUE;
-    private Vec3 smoothedWind = Vec3.ZERO;
     private double spawnBudget;
 
     public void onClientTick(Minecraft minecraft) {
@@ -40,16 +33,18 @@ public final class GroundDustWindController {
     public void clear() {
         this.lastLevel = null;
         this.lastTick = Long.MIN_VALUE;
-        this.smoothedWind = Vec3.ZERO;
         this.spawnBudget = 0.0;
     }
 
     private void tickActive(Minecraft minecraft) {
-        if (minecraft == null || minecraft.isPaused() || minecraft.level == null || minecraft.player == null) {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) {
             clear();
             return;
         }
 
+        if (minecraft.isPaused()) {
+            return;
+        }
         ClientLevel world = minecraft.level;
         long gameTime = world.getGameTime();
         if (world != this.lastLevel) {
@@ -61,8 +56,9 @@ public final class GroundDustWindController {
         }
         this.lastTick = gameTime;
 
-        Vec3 cameraPosition = minecraft.gameRenderer.getMainCamera().position();
-        Vec3 wind = sampleHorizontalWind(world, cameraPosition);
+        var listener = AeroClientMod.getInstance().getWindEnvironment().listener(minecraft);
+        Vec3 cameraPosition = listener.position();
+        Vec3 wind = listener.outdoorWind();
         double speed = Math.sqrt(wind.x * wind.x + wind.z * wind.z);
         if (speed < MIN_DUST_WIND_METERS_PER_SECOND) {
             this.spawnBudget = Math.max(0.0, this.spawnBudget - 0.35);
@@ -80,9 +76,8 @@ public final class GroundDustWindController {
 
         int particlesToSpawn = Math.min(MAX_PARTICLES_PER_TICK, (int) this.spawnBudget);
         int spawned = 0;
-        float rainLevel = world.getRainLevel(1.0f);
         for (int i = 0; i < particlesToSpawn; i++) {
-            if (trySpawnParticle(world, cameraPosition, wind, speed, windFactor, rainLevel)) {
+            if (trySpawnParticle(world, cameraPosition, wind, speed, windFactor)) {
                 this.spawnBudget -= 1.0;
                 spawned++;
             }
@@ -92,35 +87,12 @@ public final class GroundDustWindController {
         }
     }
 
-    private Vec3 sampleHorizontalWind(ClientLevel world, Vec3 cameraPosition) {
-        AeroWindSample sample = AeroMinecraftClientWindApi.sample(world, cameraPosition, SamplePolicy.CLIENT_LOCAL_PREFERRED);
-        Vec3 target = sample.hasFlow() ? AeroMinecraftVectors.effectiveVelocity(sample) : cinematicStormWind(world, cameraPosition);
-        double targetX = finiteClamp(target.x, -MAX_DUST_WIND_METERS_PER_SECOND, MAX_DUST_WIND_METERS_PER_SECOND);
-        double targetZ = finiteClamp(target.z, -MAX_DUST_WIND_METERS_PER_SECOND, MAX_DUST_WIND_METERS_PER_SECOND);
-        this.smoothedWind = new Vec3(
-                Mth.lerp(WIND_SMOOTHING, this.smoothedWind.x, targetX),
-                0.0,
-                Mth.lerp(WIND_SMOOTHING, this.smoothedWind.z, targetZ)
-        );
-        return this.smoothedWind;
-    }
-
-    private Vec3 cinematicStormWind(ClientLevel world, Vec3 cameraPosition) {
-        float stormVisualIntensity = AeroClientMod.getInstance().getLocalWeatherData().stormVisualIntensity(
-                world,
-                world.getRainLevel(1.0f),
-                world.getThunderLevel(1.0f)
-        );
-        return ClientCinematicWind.stormWind(world, cameraPosition, stormVisualIntensity, 3.20, 8.60);
-    }
-
     private boolean trySpawnParticle(
             ClientLevel world,
             Vec3 cameraPosition,
             Vec3 wind,
             double speed,
-            double windFactor,
-            float rainLevel
+            double windFactor
     ) {
         Vec3 direction = new Vec3(wind.x / speed, 0.0, wind.z / speed);
         Vec3 side = new Vec3(-direction.z, 0.0, direction.x);
@@ -135,14 +107,22 @@ public final class GroundDustWindController {
                 continue;
             }
 
+            var mod = AeroClientMod.getInstance();
+            float rainLevel = mod.getLocalWeatherData().precipitationIntensityAt(world, surface.surfacePos());
             double weatherScale = surface.profile() == SurfaceProfile.SNOW
                     ? 1.0
-                    : 1.0 - rainLevel * 0.85;
+                    : 1.0 - rainLevel;
             if (weatherScale <= 0.08 || this.random.nextDouble() > surface.profile().spawnScale() * weatherScale) {
                 continue;
             }
 
-            spawnDust(world, surface, wind, windFactor);
+            Vec3 point = Vec3.atBottomCenterOf(surface.surfacePos()).add(0, 0.08, 0);
+            Vec3 local = mod.getWindEnvironment().localWindAt(world, point);
+            double localSpeed = local.horizontalDistance();
+            if (localSpeed < MIN_DUST_WIND_METERS_PER_SECOND) {
+                continue;
+            }
+            spawnDust(world, surface, local.scale(Math.min(1, MAX_DUST_WIND_METERS_PER_SECOND / localSpeed)), windFactor);
             return true;
         }
         return false;
@@ -151,6 +131,9 @@ public final class GroundDustWindController {
     private SpawnSurface findSurface(ClientLevel world, Vec3 candidate, double cameraY) {
         int x = Mth.floor(candidate.x);
         int z = Mth.floor(candidate.z);
+        if (!world.isLoaded(BlockPos.containing(candidate))) {
+            return null;
+        }
         int surfaceY = world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         if (surfaceY <= world.getMinY() || surfaceY >= world.getMaxY()) {
             return null;
@@ -227,13 +210,6 @@ public final class GroundDustWindController {
             return SurfaceProfile.DIRT;
         }
         return null;
-    }
-
-    private static double finiteClamp(double value, double min, double max) {
-        if (!Double.isFinite(value)) {
-            return 0.0;
-        }
-        return Mth.clamp(value, min, max);
     }
 
     private record SpawnSurface(BlockPos surfacePos, SurfaceProfile profile) {}

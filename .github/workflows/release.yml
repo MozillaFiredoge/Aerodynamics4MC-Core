@@ -173,10 +173,7 @@ jobs:
         with:
           gradle-version: wrapper
 
-      - name: Publish API to local Pages Maven repo
-        run: ./gradlew :api:publishMavenJavaPublicationToGitHubPagesRepository --stacktrace
-
-      - name: Push Maven repo to gh-pages
+      - name: Publish API into the existing gh-pages repository
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -196,8 +193,8 @@ jobs:
             git -C "$PAGES_DIR" remote add origin "$REPO_URL"
           fi
 
-          mkdir -p "$PAGES_DIR/maven"
-          rsync -a --delete build/github-pages-maven/maven/ "$PAGES_DIR/maven/"
+          ./gradlew :api:publishMavenJavaPublicationToGitHubPagesRepository \
+            "-PgithubPagesMavenDir=$PAGES_DIR/maven" --stacktrace
           touch "$PAGES_DIR/.nojekyll"
 
           git -C "$PAGES_DIR" add .nojekyll maven

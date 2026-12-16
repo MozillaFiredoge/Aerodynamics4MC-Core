@@ -1,6 +1,8 @@
 package com.aerodynamics4mc.runtime;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -66,7 +68,14 @@ public final class AeroBlockBehaviors {
 		return false;
 	}
 
+	public static void campfireTick(ServerLevel world, BlockPos pos) {
+		if ((world.getGameTime() & 1) != 0) return;
+		for (Provider provider : PROVIDERS) provider.onCampfireTick(world, pos);
+	}
+
 	public interface Provider {
+		default void onCampfireTick(ServerLevel world, BlockPos pos) {}
+
 		default boolean isFan(BlockState state) {
 			return false;
 		}

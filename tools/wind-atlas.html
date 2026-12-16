@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>风能用在哪里 · 生存地图观测</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff2ec;color:#173a40;font:15px/1.6 "Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:auto;padding:28px 22px}
+header,.row,nav,.axis{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+h1{font-size:28px;margin:0;letter-spacing:.03em}h2{font-size:18px;margin:0 0 10px}p{margin:7px 0}
+small,.note,.axis{color:#536d71;font-size:13px}
+button,select{cursor:pointer;background:white;color:inherit;border:1px solid #b8cbc6;border-radius:6px;font:inherit;padding:6px 12px}
+select{max-width:220px}button:hover,button:focus-visible{outline:2px solid #c97a03;outline-offset:1px}
+nav{justify-content:flex-start;margin:17px 0}nav button[aria-pressed=true]{color:white;background:#173a40;border-color:#173a40}
+.panel{background:#fff;border:1px solid #d5dfd9;border-radius:10px;padding:20px}
+.layout{display:grid;grid-template-columns: 39% auto;gap:14px}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:12px 0 14px}
+#grid button{position:relative;border:none;padding:0;aspect-ratio:1.2;font-size:15px;font-weight:600}
+#grid button[aria-pressed=true]{outline:3px solid #c07600;outline-offset:0}
+#grid button.recommended:before{content:"◆";position:absolute;top:-1px;left:3px;font-size:11px}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0;gap:4px}
+strong{font-size:24px;display:block;line-height:1.4}#location{color:#85510c}
+svg{display:block;width:100%;height:97px;cursor:crosshair;touch-action:pan-y}
+input{width:100%;accent-color:#176f6b;margin:8px 0}output{font-size:14px;font-weight:600}
+.day{display:flex;justify-content:space-between;margin-top:6px}
+footer{margin-top:16px}
+.track{display:grid;grid-template-columns:45px minmax(0,1fr);align-items:center;gap:10px;margin:10px 0}
+.strip{display:flex;flex-direction:column;gap:3px;background:repeating-linear-gradient(120deg,#fff,#fff 3px,#ccc 4px,#ccc 5px)}
+.bar{height:15px;display:flex}.bar i{display:block;flex:none}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:10px 0}
+.key i{display:inline-block;width:11px;height:11px;margin-right:5px;border-radius:2px}
+@media(max-width:740px){main{padding:15px 10px}.layout{grid-template-columns:100%}.panel{padding:14px}strong{font-size:21px}h1{font-size:24px}nav{gap:5px}button{padding:5px 9px}output{font-size:13px}}
+</style>
+<main>
+<header><div><small id="edition"></small><h1>风能用在哪里</h1></div>
+<div class="row"><button id="prev" aria-label="上一个种子">←</button><select aria-label="选择种子" id="seeds"></select><button id="next" aria-label="下一个种子">→</button></div></header>
+<nav><button id="wind">水平风 ≥ 0.50 m/s</button><button id="signal">探针有输出</button>
+<span class="note">第 1 天选址，查看第 2、3 天的表现</span></nav>
+<div class="layout">
+<section class="panel">
+<div class="row"><h2>出生点附近 320 × 320 格</h2><small>↑ 北</small></div>
+<p class="note">点选测站。颜色越深，达标的时间越长。每格 64 米，◆ 标出首日达标时间最长的站。</p>
+<div id="grid"></div>
+<div class="row"><button id="home">看出生点</button><button id="best">◆ 看首日选址</button></div>
+</section>
+<section class="panel">
+<div class="row"><h2 id="location"></h2><small id="coords"></small></div>
+<div id="stats"></div>
+<div class="axis"><span>日出</span><span>正午</span><span>日落</span><span>午夜</span><span>日出</span></div>
+<div class="day"><b>第 2 天</b><output id="second"></output></div><svg role="img" aria-label="第 2 天逐时读数" viewBox="0 0 375 88" preserveAspectRatio="none"></svg>
+<div class="day"><b>第 3 天</b><output id="third"></output></div><svg role="img" aria-label="第 3 天逐时读数" viewBox="0 0 375 88" preserveAspectRatio="none"></svg>
+<input type="range" min="0" max="374" value="94" id="time" aria-label="对比两天的相同时刻">
+<div class="row"><b id="clock"></b><small id="scale"></small></div>
+<p class="note">拖动滑块，把两天对到同一时刻。风向是吹去的方向。探针使用三维气流，输出范围为 0 到 15。</p>
+</section>
+</div>
+<footer class="panel">
+<div class="row"><h2>最近一条 64 格水道</h2><small>上行第 2 天，下行第 3 天</small></div>
+<div id="tracks"></div><div class="key" id="legend"></div>
+<p class="note">水道单独选取，与上方测站无关。每 3.2 秒从静止回放一次，固定船头、自动调帆、全程不用桨。起点测风仪至少 0.70 m/s，顺风或侧风就出发。556 刻内通过且横漂不超过 1.5 格算达标。末尾斜纹表示剩余记录不够一次航程。</p>
+</footer>
+</main>
+<script>
+const study=__STUDY__;
+const get=id=>document.getElementById(id), seeds=get("seeds"), time=get("time"), day=375;
+const colors=["#e2e7e5","#77a4ca","#bc5719","#007564"];
+const percent=x=>(x*100).toFixed(1)+"%";
+let current,points,selected,metric="wind",ceiling;
+get("edition").textContent="生存气象观测　/　"+study.length+" 个种子";
+study.forEach((item,i)=>seeds.add(new Option("种子 "+item.seed,i)));
+get("legend").innerHTML=["未达标","错过的好风","出发后未达标","出发后达标"].map((s,i)=>'<span><i style="background:'+colors[i]+'"></i>'+s+'</span>').join("");
+function loadSeed(){
+    current=study[seeds.selectedIndex];
+    points={};
+    for(const [name,site] of Object.entries(current.field)){
+        const b=Uint8Array.from(atob(site.series),c=>c.charCodeAt(0));
+        points[name]=Array.from({length:day*2},(_,i)=>{
+            const f=b[3*i+2];
+            return {speed:(b[3*i]+256*b[3*i+1])/1000,signal:f&15,dir:(f>>4)&7,wind:f>>7};
+        });
+    }
+    get("tracks").innerHTML=Object.entries(current.trips).map(([dir,series])=>{
+        const bars=[series.slice(0,day),series.slice(day)].map(part=>{
+            let bar="";
+            for(const match of part.matchAll(/(.)\1*/g)){
+                bar+='<i style="width:'+100*match[0].length/day+'%;background:'+colors[Number(match[1])]+'"></i>';
+            }
+            return '<div class="bar">'+bar+'</div>';
+        });
+        return '<div class="track"><b>向'+({N:"北",E:"东",S:"南",W:"西"})[dir]+'</b><div class="strip">'+bars.join("")+'</div></div>';
+    }).join("")||"<p>调查范围内没有符合宽度和深度要求的直水道。</p>";
+    get("legend").style.display=Object.keys(current.trips).length?"flex":"none";
+    show(current[metric]);
+}
+function metricValue(p){return metric==="wind"?p.speed:p.signal}
+function show(name){
+    selected=name;
+    const rates={};
+    for(const [key,v] of Object.entries(points))rates[key]=v.filter(r=>r[metric]).length/(day*2);
+    for(const id of ["wind","signal"])get(id).setAttribute("aria-pressed",String(metric===id));
+    const grid=get("grid");grid.replaceChildren();
+    for(let z=-2;z<=2;z++)for(let x=-2;x<=2;x++){
+        const key="g"+x+"_"+z,rate=rates[key],b=document.createElement("button");
+        b.textContent=Math.round(rate*100)+"%";
+        b.title="X "+current.field[key].x+" / Z "+current.field[key].z+"　"+percent(rate);
+        b.setAttribute("aria-label",b.title);
+        b.setAttribute("aria-pressed",String(key===name));
+        b.classList.toggle("recommended",key===current[metric]);
+        b.style.background="hsl(173 42% "+(96-rate*72)+"%)";
+        b.style.color=rate>.58?"white":"#12373b";
+        b.onclick=()=>show(key);grid.append(b);
+    }
+    const site=current.field[name];
+    get("coords").textContent="X "+site.x+"　Y "+site.y+"　Z "+site.z+"　水面 "+Math.round(100*site.water)+"%";
+    get("location").textContent=name==="spawn"?"出生点":name===current[metric]?"首日选址":"选中测站";
+    const avg=Object.entries(rates).reduce((sum,[k,val])=>k==="spawn"?sum:sum+val,0)/25;
+    get("stats").innerHTML=[["当前测点",rates[name]],["出生点",rates.spawn],["25 站平均",avg]].map(([s,v])=>'<div><small>'+s+'</small><strong>'+percent(v)+'</strong></div>').join("");
+    ceiling=Math.max(metric==="wind"?1:2,Math.ceil(Math.max(...points[name].map(metricValue))*2)/2);
+    get("scale").textContent=metric==="wind"?"纵轴 0 – "+ceiling+" m/s　虚线 0.50":"纵轴 0 – "+ceiling+"　虚线 1";
+    document.querySelectorAll("svg").forEach((chart,i)=>{
+        const y=v=>85-80*v/ceiling;
+        const path=points[name].slice(i*day,(i+1)*day).map((v,x)=>x+"," +y(metricValue(v)).toFixed(2)).join(" ");
+        const line=y(metric==="wind"?.5:1);
+        chart.innerHTML='<path d="M0 85 L'+path+' L375 85Z" fill="#d9eee5"/><path d="M'+path+'" fill="none" stroke="#10665c" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 '+line+'H375" stroke="#9d6134" stroke-dasharray="3 3"/><line y1="0" y2="88" stroke="#173a40"/>';
+        chart.onclick=e=>{time.value=Math.floor(day*(e.clientX-chart.getBoundingClientRect().left)/chart.clientWidth);read()};
+    });
+    read();
+}
+function read(){
+    const t=Number(time.value);
+    get("clock").textContent="日出后 "+Math.floor(t*3.2/60)+" 分 "+(t*3.2%60).toFixed(1)+" 秒";
+    document.querySelectorAll("svg line").forEach((line,i)=>{
+        const p=points[selected][i*day+t],d=p.speed<.05?"静风":"向"+["北","东北","东","东南","南","西南","西","西北"][p.dir];
+        get(i?"third":"second").textContent=p.speed.toFixed(2)+" m/s　"+d+"　红石 "+p.signal;
+        line.setAttribute("x1",t);line.setAttribute("x2",t);
+    });
+}
+seeds.onchange=loadSeed;
+for(const [id,step] of [["prev",-1],["next",1]])get(id).onclick=()=>{seeds.selectedIndex=(seeds.selectedIndex+step+study.length)%study.length;loadSeed()};
+get("best").onclick=()=>show(current[metric]);get("home").onclick=()=>show("spawn");
+for(const id of ["wind","signal"])get(id).onclick=()=>{metric=id;show(selected)};
+time.oninput=read;loadSeed();document.body.dataset.ready="yes";
+</script>
+</html>

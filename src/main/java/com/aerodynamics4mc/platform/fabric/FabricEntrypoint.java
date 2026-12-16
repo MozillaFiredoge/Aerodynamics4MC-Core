@@ -18,12 +18,20 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entrypoint("main")
 public class FabricEntrypoint implements ModInitializer {
 	private final AeroServerRuntime runtime = AeroServerRuntime.getInstance();
+	private final Set<ServerGamePacketListenerImpl> waitingForChannel = new HashSet<>();
 
 	@Override
 	public void onInitialize() {
@@ -38,12 +46,15 @@ public class FabricEntrypoint implements ModInitializer {
 		ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register(runtime::onBlockEntityLoad);
 		ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register(runtime::onBlockEntityUnload);
 		ServerWorldEvents.UNLOAD.register((server, world) -> runtime.onWorldUnload(world));
+		// Fabric can announce play channels during configuration or after the player joins.
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-			runtime.sendStateToPlayer(handler.player, server);
-			runtime.broadcastState(server);
-			runtime.sendFlowSnapshotToPlayer(handler.player, server);
+			waitingForChannel.add(handler);
+			handleChannels(handler, server, ServerPlayNetworking.getSendable(handler.player));
 		});
+		S2CPlayChannelEvents.REGISTER.register((handler, sender, server, channels) ->
+				handleChannels(handler, server, channels));
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			waitingForChannel.remove(handler);
 			runtime.onPlayerDisconnected(handler.player);
 			runtime.broadcastState(server);
 		});
@@ -60,6 +71,22 @@ public class FabricEntrypoint implements ModInitializer {
 				}));
 		ServerLifecycleEvents.SERVER_STARTED.register(runtime::enableStreamingOnServerStart);
 		ServerLifecycleEvents.SERVER_STOPPED.register(runtime::shutdownAll);
+	}
+
+	private void handleChannels(ServerGamePacketListenerImpl handler, MinecraftServer server, Collection<Identifier> channels) {
+		boolean legacy = FabricCustomPayload.hasIncompatibleChannel(channels);
+		if (!legacy && !channels.contains(FabricCustomPayload.CUSTOM_PAYLOAD_ID.id())) {
+			return;
+		}
+		if (!waitingForChannel.remove(handler)) {
+			return;
+		}
+		if (legacy) {
+			handler.disconnect(FabricCustomPayload.VERSION_MISMATCH);
+			return;
+		}
+		runtime.sendStateToPlayer(handler.player, server);
+		runtime.sendFlowSnapshotToPlayer(handler.player, server);
 	}
 }
 *///?}

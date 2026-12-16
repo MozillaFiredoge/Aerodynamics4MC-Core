@@ -3,6 +3,8 @@ package com.aerodynamics4mc.block;
 import com.aerodynamics4mc.api.GameplayWindSample;
 import com.aerodynamics4mc.api.SamplePolicy;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftWindApi;
+import com.aerodynamics4mc.runtime.AeroServerRuntime;
+import com.aerodynamics4mc.runtime.FanAirflow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -22,7 +24,7 @@ public class WindTurbineProbeBlockEntity extends BlockEntity {
 
     private GameplayWindSample lastSample = GameplayWindSample.ZERO;
     private double lastPowerWatts;
-    private int redstonePower;
+    private double lastFanSpeed;
     private long lastSampleTick = -1L;
 
     public WindTurbineProbeBlockEntity(BlockPos pos, BlockState state) {
@@ -41,16 +43,24 @@ public class WindTurbineProbeBlockEntity extends BlockEntity {
     }
 
     public void sampleNow(ServerLevel world, BlockState state) {
-        Vec3 samplePos = new Vec3(worldPosition.getX() + 0.5, worldPosition.getY() + 1.5, worldPosition.getZ() + 0.5);
-        GameplayWindSample sample = AeroMinecraftWindApi.sampleGameplay(world, samplePos, SamplePolicy.GAMEPLAY_SERVER_ONLY);
-        int previousPower = redstonePower;
-        lastSample = sample;
+        BlockPos samplePos = worldPosition.above();
         lastSampleTick = world.getGameTime();
-        lastPowerWatts = sample.hasFlow() ? estimatePowerWatts(sample) : 0.0;
-        redstonePower = redstoneFromPower(lastPowerWatts);
-        if (redstonePower != previousPower) {
-            setChanged();
-            world.updateNeighborsAt(worldPosition, state.getBlock(), null);
+        int power;
+        if (state.getValue(WindTurbineProbeBlock.TUNNEL_MODE)) {
+            var jet = FanAirflow.sample(world, samplePos);
+            var draft = ChimneyDraft.sample(world, samplePos);
+            lastFanSpeed = jet.velocity().add(draft.velocity()).length();
+            lastSample = GameplayWindSample.ZERO;
+            lastPowerWatts = 0.0;
+            power = (int) Math.round(15.0 * Math.min(1.0, lastFanSpeed / AeroServerRuntime.runtimeFanSpeedMetersPerSecond()));
+        } else {
+            lastSample = AeroMinecraftWindApi.sampleGameplay(world, Vec3.atCenterOf(samplePos), SamplePolicy.SERVER_COARSE_ONLY);
+            lastFanSpeed = 0.0;
+            lastPowerWatts = lastSample.hasFlow() ? estimatePowerWatts(lastSample) : 0.0;
+            power = redstoneFromPower(lastPowerWatts);
+        }
+        if (power != state.getValue(WindTurbineProbeBlock.POWER)) {
+            world.setBlockAndUpdate(worldPosition, state.setValue(WindTurbineProbeBlock.POWER, power));
         }
     }
 
@@ -63,7 +73,11 @@ public class WindTurbineProbeBlockEntity extends BlockEntity {
     }
 
     public int redstonePower() {
-        return redstonePower;
+        return getBlockState().getValue(WindTurbineProbeBlock.POWER);
+    }
+
+    public double lastFanSpeed() {
+        return lastFanSpeed;
     }
 
     public long lastSampleTick() {

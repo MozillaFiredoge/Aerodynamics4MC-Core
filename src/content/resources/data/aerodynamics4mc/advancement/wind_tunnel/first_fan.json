@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:story/smelt_iron",
+  "display": {
+    "icon": { "id": "aerodynamics4mc:fan" },
+    "title": { "translate": "advancement.aerodynamics4mc.first_fan.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.first_fan.description" },
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_fan": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "aerodynamics4mc:fan" }] }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "aerodynamics4mc:wind_tunnel/first_fan",
+  "display": {
+    "icon": { "id": "aerodynamics4mc:wind_meter" },
+    "title": { "translate": "advancement.aerodynamics4mc.steady_flow.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.steady_flow.description" },
+    "frame": "goal"
+  },
+  "criteria": { "measured": { "trigger": "minecraft:impossible" } }
+}

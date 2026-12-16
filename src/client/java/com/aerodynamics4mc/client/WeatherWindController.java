@@ -1,9 +1,6 @@
 package com.aerodynamics4mc.client;
 
-import com.aerodynamics4mc.api.AeroWindSample;
 import com.aerodynamics4mc.api.SamplePolicy;
-import com.aerodynamics4mc.api.client.minecraft.AeroMinecraftClientWindApi;
-import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -50,12 +47,17 @@ public final class WeatherWindController {
         }
         lastSampleTick = gameTime;
 
-        AeroWindSample sample = AeroMinecraftClientWindApi.sample(world, cameraPosition, SamplePolicy.SERVER_COARSE_ONLY);
-        Vec3 wind = sample.hasFlow() ? AeroMinecraftVectors.effectiveVelocity(sample) : Vec3.ZERO;
+        // Rain remains exposed outside even when viewed from a sheltered camera.
+        Vec3 wind = AeroClientMod.getInstance().getWindEnvironment()
+                .outdoorFlow(world, cameraPosition, SamplePolicy.SERVER_COARSE_ONLY).velocity();
         float targetX = finiteClamp((float) wind.x, -MAX_WEATHER_WIND_METERS_PER_SECOND, MAX_WEATHER_WIND_METERS_PER_SECOND);
         float targetZ = finiteClamp((float) wind.z, -MAX_WEATHER_WIND_METERS_PER_SECOND, MAX_WEATHER_WIND_METERS_PER_SECOND);
         smoothedWindX = Mth.lerp(WIND_SMOOTHING, smoothedWindX, targetX);
         smoothedWindZ = Mth.lerp(WIND_SMOOTHING, smoothedWindZ, targetZ);
+    }
+
+    public static void setSnowColumn(boolean snow) {
+        renderingSnow = snow;
     }
 
     public static float driftedX(float x, float cameraRelativeY) {
@@ -72,7 +74,8 @@ public final class WeatherWindController {
         }
         float scale = renderingSnow ? SNOW_DRIFT_PER_MPS_PER_VERTICAL_BLOCK : RAIN_DRIFT_PER_MPS_PER_VERTICAL_BLOCK;
         float maxDrift = renderingSnow ? MAX_SNOW_VERTEX_DRIFT_BLOCKS : MAX_RAIN_VERTEX_DRIFT_BLOCKS;
-        float vertical = Mth.clamp(cameraRelativeY, -MAX_WEATHER_VERTICAL_REFERENCE_BLOCKS, MAX_WEATHER_VERTICAL_REFERENCE_BLOCKS);
+        // Keep the lower edge anchored at and below eye level underneath overhangs.
+        float vertical = Mth.clamp(cameraRelativeY, 0, MAX_WEATHER_VERTICAL_REFERENCE_BLOCKS);
         return Mth.clamp(-vertical * windComponent * scale * renderIntensity, -maxDrift, maxDrift);
     }
 

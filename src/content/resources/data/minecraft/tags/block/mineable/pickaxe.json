@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "aerodynamics4mc:fan",
+    "aerodynamics4mc:duct",
+    "aerodynamics4mc:wind_turbine_probe",
+    "aerodynamics4mc:wind_vane"
+  ]
+}

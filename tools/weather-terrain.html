@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>普通主世界的第一阵风 · Aerodynamics4MC</title>
+<style>
+  :root { color-scheme:light dark; --fg:#1d3738; --paper:#f7f7f0; --sub:#506565; --edge:#ccd6cf;
+    --accent:#046758; --sea:#66bed5; --low:#bacf92; --high:#f6e9d5; --cold:#94cbde; --hot:#f19261;
+    --ink:#122e32; --mark:#fffbef }
+  @media(prefers-color-scheme:dark){:root{--fg:#eef4ee;--paper:#142528;--edge:#37504d;--sub:#aec4c0;--accent:#83dac3}}
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--fg);margin:0;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  main{max-width:1010px;margin:auto;padding:clamp(12px,3vw,38px)}
+  header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  header{padding-bottom:14px;border-bottom:1px solid var(--edge)}
+  h1,p{margin:0} h1{font-size:clamp(22px,3vw,30px);font-weight:600;letter-spacing:.02em}
+  p,small,footer,.legend{color:var(--sub);font-size:13px} strong{font-weight:600}
+  .field{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(245px,1fr);gap:clamp(16px,3vw,40px);margin:20px 0}
+  canvas{width:100%;display:block;aspect-ratio:1;cursor:crosshair;touch-action:manipulation}
+  .legend{margin:10px 0} .legend i{display:inline-block;width:74px;height:11px;background:linear-gradient(90deg,var(--low),var(--high))}
+  #water:before{content:"";display:inline-block;width:11px;height:11px;margin-right:5px;background:var(--sea)}
+  button,select{font:inherit;cursor:pointer;background:none;border:1px solid var(--edge);border-radius:6px;color:var(--fg);padding:6px 12px}
+  option{background:var(--paper)} button:hover{border-color:var(--accent)}
+  button#play{background:var(--accent);color:var(--paper);border:0;min-width:76px}
+  .controls{display:flex;align-items:center;gap:12px;margin:6px 0 16px}
+  input{min-width:40px;flex:1;accent-color:var(--accent);margin:0}
+  output{display:block;font-size:clamp(23px,2.25vw,27px);line-height:1.4;font-weight:550;color:var(--accent);margin:4px 0}
+  dl{display:grid;grid-template-columns:auto 1fr;margin:10px 0 15px;gap:7px 5px}
+  dd{text-align:right;margin:0} dt{color:var(--sub)}
+  section,footer{border-top:1px solid var(--edge);padding-top:14px}
+  aside p{margin-top:10px} footer{overflow-wrap:anywhere}
+  @media(max-width:700px){.field{grid-template-columns:1fr;margin:12px 0;gap:5px} .legend{font-size:12px} button,select,input{min-height:44px}}
+</style>
+<main>
+<header>
+  <div><h1>普通主世界的第一阵风</h1><p>原版地形估算 · 固定正午 · 初始静风 · 33 × 33 个天气格</p></div>
+  <label>底图 <select id="layer"><option>地表高度</option><option>地表与空气温差</option></select></label>
+</header>
+<div class="field">
+  <div>
+    <canvas id="grid" width="1056" height="1056" aria-label="水平风场，图上方为北。点击选格，也可用右侧坐标选择"></canvas>
+    <div class="row legend"><span id="water">河海</span><span id="scale"></span><span>↑ 北　箭头指向下风</span></div>
+  </div>
+  <aside>
+    <div class="row"><label for="time">模拟进度</label><strong id="stamp"></strong></div>
+    <div class="controls"><button id="play">重放</button><input type="range" id="time" min="0" max="16" value="16"></div>
+    <div class="row"><small>全图最大水平风速</small><strong id="peak"></strong></div>
+    <p>从第 0 刻重放，或拖动滑块。每隔一格画一支箭头，越长风越强。低于 0.05 m/s 的风只在读数中显示。</p>
+    <div class="row" style="margin:15px 0">
+      <button id="locate">定位最强风</button><button id="center">回到中心</button>
+    </div>
+    <section aria-live="polite" id="detail">
+      <small id="coords"></small>
+      <output id="flow"></output>
+      <dl>
+        <dt>地表估算</dt><dd id="height"></dd>
+        <dt>地表温度</dt><dd id="ground"></dd>
+        <dt>气温</dt><dd id="air"></dd>
+        <dt>温差</dt><dd id="delta"></dd>
+        <dt>雨强</dt><dd id="rain"></dd>
+      </dl>
+    </section>
+    <div class="row"><label>东西 <select id="x" aria-label="西向东第几格"></select></label>
+    <label>南北 <select id="z" aria-label="北向南第几格"></select></label></div>
+    <p>点击任意格查看。每格 64 × 64 方块，坐标取格心，水面与山地均来自生成器估算。</p>
+  </aside>
+</div>
+<footer>NeoForge 1.21.1 · 种子 4803728757851384643 · 未加载区块的对照实验<br>每 128 游戏刻记录一次。地形来自生成器深度场和群系，风速与温度来自服务器求解器。实际游玩时，已加载区块的地表测量会逐步修正估算。</footer>
+</main>
+<script>
+const {cells,frames}=__DATA__;
+const $=id=>document.getElementById(id);
+const times=Object.keys(frames).map(Number), grid=$('grid'), ctx=grid.getContext('2d');
+const colors=getComputedStyle(document.documentElement);
+const color=name=>colors.getPropertyValue('--'+name).trim();
+const shade=(a,b,t)=>'color-mix(in srgb, '+color(b)+' '+Math.min(100,Math.max(0,t*100))+'%, '+color(a)+')';
+const speed=([u,v])=>Math.hypot(u,v);
+const heights=cells.map(c=>c[2]), low=Math.min(...heights), high=Math.max(...heights);
+const directions=['东','东南','南','西南','西','西北','北','东北'];
+for(const id of ['x','z'])for(let j=0;j<33;j++)$(id).add(new Option(j+1,j));
+const ticks=() => times[+$('time').value];
+const strongest=()=>{
+  const f=frames[ticks()];
+  return f.reduce((best,c,i)=>speed(c)>speed(f[best])?i:best,0);
+};
+let picked=strongest(), timer;
+function draw(){
+  const f=frames[ticks()], heat=$('layer').selectedIndex===1;
+  $('stamp').textContent=ticks()+' / 2048 刻';
+  $('peak').textContent=speed(f[strongest()]).toFixed(3)+' m/s';
+  $('water').hidden=heat;
+  $('scale').innerHTML=heat?'−5 °C <i style="background:linear-gradient(90deg,var(--cold),var(--hot))"></i> +25 °C':
+    'Y '+low+' <i></i> '+high;
+  cells.forEach(([, ,h,wet],i)=>{
+    ctx.fillStyle=heat?shade('cold','hot',(f[i][3]-f[i][2]+5)/30):wet?color('sea'):shade('low','high',(h-low)/(high-low));
+    ctx.fillRect(Math.floor(i/33)*32,(i%33)*32,32,32);
+  });
+  ctx.lineCap='round';ctx.lineJoin='round';
+  function arrow(i,selected){
+    const [u,v]=f[i], s=speed(f[i]);
+    if(s<.05)return;
+    const l=Math.min(23,4+5*s), head=Math.min(l*.8,8);
+    ctx.save();ctx.translate(Math.floor(i/33)*32+16,(i%33)*32+16);
+    ctx.rotate(Math.atan2(v,u));ctx.strokeStyle=color('ink');ctx.lineWidth=selected?4:3;
+    ctx.beginPath();ctx.moveTo(-l,0);ctx.lineTo(l,0);
+    ctx.moveTo(l-head,-head*.7);ctx.lineTo(l,0);ctx.lineTo(l-head,head*.7);ctx.stroke();ctx.restore();
+  }
+  for(let x=1;x<33;x+=2)for(let z=1;z<33;z+=2)arrow(x*33+z,false);
+  const x=Math.floor(picked/33),z=picked%33;
+  ctx.lineWidth=7;ctx.strokeStyle=color('mark');ctx.strokeRect(32*x+4,32*z+4,24,24);
+  ctx.lineWidth=3;ctx.strokeStyle=color('ink');ctx.strokeRect(32*x+4,32*z+4,24,24);
+  arrow(picked,true);
+  const [bx,bz,h,wet]=cells[picked],[u,v,a,g,r]=f[picked],s=speed(f[picked]);
+  $('x').value=x;$('z').value=z;
+  $('coords').textContent='X '+bx+'　Z '+bz;
+  const direction=directions[(Math.round(Math.atan2(v,u)*4/Math.PI)+8)%8];
+  $('flow').textContent=s.toFixed(3)+' m/s  '+(s<.0005?'静风':'向'+direction);
+  $('height').textContent=(wet?'河海':'陆地')+'　Y '+h;
+  $('ground').textContent=(g-273.15).toFixed(1)+' °C';
+  $('air').textContent=(a-273.15).toFixed(1)+' °C';
+  $('delta').textContent=(g>a?'+':'')+(g-a).toFixed(1)+' °C';
+  $('rain').textContent=r.toFixed(3)+' mm/h';
+}
+function stop(){
+  clearInterval(timer);timer=null;$('play').textContent=ticks()===times.at(-1)?'重放':'播放';
+  $('detail').setAttribute('aria-live','polite');
+}
+$('play').onclick=()=>{
+  if(timer){stop();return;}
+  if(ticks()===times.at(-1))$('time').value=0;
+  $('detail').setAttribute('aria-live','off');$('play').textContent='暂停';draw();
+  timer=setInterval(()=>{$('time').stepUp();draw();if(ticks()===times.at(-1))stop();},430);
+};
+$('time').oninput=()=>{stop();draw();};
+$('layer').onchange=draw;
+$('x').onchange=$('z').onchange=()=>{picked=33*Number($('x').value)+Number($('z').value);draw();};
+$('locate').onclick=()=>{picked=strongest();draw();};
+$('center').onclick=()=>{picked=544;draw();};
+grid.onclick=e=>{
+  const b=grid.getBoundingClientRect(), cell=t=>Math.min(32,Math.max(0,Math.floor(t*33)));
+  picked=33*cell((e.clientX-b.left)/b.width)+cell((e.clientY-b.top)/b.height);draw();
+};
+draw();document.body.dataset.ready='yes';
+</script>
+</html>

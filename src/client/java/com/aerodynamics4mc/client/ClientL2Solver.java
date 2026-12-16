@@ -3034,7 +3034,7 @@ public final class ClientL2Solver {
     }
 
     private boolean isSolidObstacle(ClientLevel world, BlockPos pos, BlockState state) {
-        if (state.isAir() || AeroBlockBehaviors.isDuct(state)) {
+        if (state.isAir()) {
             return false;
         }
         return !state.getCollisionShape(world, pos).isEmpty();

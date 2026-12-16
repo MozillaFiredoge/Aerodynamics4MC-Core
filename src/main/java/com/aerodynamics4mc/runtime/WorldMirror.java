@@ -440,7 +440,7 @@ final class WorldMirror {
     }
 
     private boolean isDuctState(BlockState state) {
-        return AeroBlockBehaviors.isDuct(state);
+        return AeroBlockBehaviors.isDuct(state) || FanAirflow.isWindow(state);
     }
 
     private void queueNearbyFanDuctRefreshes(ResourceKey<Level> worldKey, DimensionMirror dimension, BlockPos changedPos) {
@@ -496,47 +496,8 @@ final class WorldMirror {
     }
 
     private boolean isDuctSegment(ServerLevel world, BlockPos center, Direction facing) {
-        if (isSolidObstacle(world, center)) {
-            return false;
-        }
-
-        int ringCells = 0;
-        int filledRingCells = 0;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        Direction.Axis axis = facing.getAxis();
-        for (int a = -DUCT_RING_RADIUS; a <= DUCT_RING_RADIUS; a++) {
-            for (int b = -DUCT_RING_RADIUS; b <= DUCT_RING_RADIUS; b++) {
-                if (!isDuctRingCell(a, b)) {
-                    continue;
-                }
-                ringCells++;
-                switch (axis) {
-                    case X -> cursor.set(center.getX(), center.getY() + a, center.getZ() + b);
-                    case Y -> cursor.set(center.getX() + a, center.getY(), center.getZ() + b);
-                    case Z -> cursor.set(center.getX() + a, center.getY() + b, center.getZ());
-                }
-                if (AeroBlockBehaviors.isDuct(world.getBlockState(cursor))) {
-                    filledRingCells++;
-                }
-            }
-        }
-
-        if (ringCells == 0) {
-            return false;
-        }
-        return ((float) filledRingCells / ringCells) >= DUCT_RING_FILL_THRESHOLD;
-    }
-
-    private boolean isDuctRingCell(int a, int b) {
-        return Math.max(Math.abs(a), Math.abs(b)) == DUCT_RING_RADIUS;
-    }
-
-    private boolean isSolidObstacle(ServerLevel world, BlockPos pos) {
-        BlockState state = world.getBlockState(pos);
-        if (state.isAir() || AeroBlockBehaviors.isDuct(state)) {
-            return false;
-        }
-        return !state.getCollisionShape(world, pos).isEmpty();
+        return FanAirflow.isOpen(world, center)
+            && FanAirflow.ductWallCount(world, center, facing.getAxis()) >= 8 * DUCT_RING_FILL_THRESHOLD;
     }
 
     private void markDirtyForBlockChange(ServerLevel world, DimensionMirror dimension, BlockPos pos) {

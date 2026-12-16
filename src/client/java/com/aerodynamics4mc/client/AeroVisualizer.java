@@ -84,13 +84,16 @@ public final class AeroVisualizer {
     private boolean renderStreamlines = true;
     private boolean renderQCriterionIso = false;
     private long clientTickCounter;
+    // Only the presentation path needs history. Never chain packets or delay API samples.
+    private CoarseWindField latestWind;
+    private CoarseWindField previousWind;
 
     void onRuntimeState(AeroFlowState state) {
         streamingEnabled = state.streamingEnabled();
         if (!streamingEnabled) {
             remoteWindows.clear();
             localWindows.clear();
-            coarseWindFields.clear();
+            clearCoarseWind();
             qCriterionIsoFields.clear();
         }
     }
@@ -315,7 +318,42 @@ public final class AeroVisualizer {
             return;
         }
         WindowKey key = new WindowKey(packet.getDimensionType(), packet.getOrigin());
-        coarseWindFields.put(key, CoarseWindField.fromPayload(packet, clientTickCounter));
+        CoarseWindField incoming = CoarseWindField.fromPayload(packet, clientTickCounter);
+        coarseWindFields.put(key, incoming);
+        previousWind = latestWind;
+        latestWind = incoming;
+    }
+
+    private void clearCoarseWind() {
+        coarseWindFields.clear();
+        previousWind = latestWind = null;
+    }
+
+    ClientWindEnvironment.Flow presentationFlow(Identifier dimensionId, Vec3 position, SamplePolicy policy) {
+        AeroWindSample sample = sampleFlow(dimensionId, position, policy);
+        if (sample.level() != AeroWindSample.Level.L1) {
+            return ClientWindEnvironment.Flow.from(sample);
+        }
+        // A moving grid can leave old windows in the diagnostics cache. Only use its current footprint.
+        if (latestWind == null || !latestWind.dimensionId().equals(dimensionId)
+                || !latestWind.regionBox().contains(position)
+                || clientTickCounter - latestWind.lastUpdatedTick() > REGION_STALE_TICKS) {
+            return ClientWindEnvironment.Flow.CALM;
+        }
+        ClientWindEnvironment.Flow current = ClientWindEnvironment.Flow.from(sample);
+        if (previousWind == null || !previousWind.dimensionId().equals(dimensionId)
+                || !previousWind.regionBox().contains(position)
+                || latestWind.lastUpdatedTick() - previousWind.lastUpdatedTick() > 40) {
+            return current;
+        }
+        long interval = latestWind.serverTick() - previousWind.serverTick();
+        long age = clientTickCounter - latestWind.lastUpdatedTick();
+        if (interval <= 0 || interval > 40 || age >= Math.min(interval, 20)) {
+            return current;
+        }
+        // Sample both grids in world coordinates, including when the player crosses a cell boundary.
+        var prior = ClientWindEnvironment.Flow.from(previousWind.sampleFlowTrilinear(position));
+        return prior.lerp(current, age / (double) Math.min(interval, 20));
     }
 
     void onFlowAnalysis(AeroFlowAnalysisPacket packet) {
@@ -342,7 +380,7 @@ public final class AeroVisualizer {
     public void clearState() {
         remoteWindows.clear();
         localWindows.clear();
-        coarseWindFields.clear();
+        clearCoarseWind();
         analysisWindows.clear();
         qCriterionIsoFields.clear();
         streamingEnabled = false;
@@ -454,6 +492,12 @@ public final class AeroVisualizer {
     }
 
     private CoarseWindField findNewestCoarseField(Identifier dimensionId, Vec3 position) {
+        // Multiple overlapping packets may arrive in one tick. Arrival order breaks the tie, not map order.
+        if (latestWind != null && latestWind.dimensionId().equals(dimensionId)
+                && latestWind.regionBox().contains(position)
+                && clientTickCounter - latestWind.lastUpdatedTick() <= REGION_STALE_TICKS) {
+            return latestWind;
+        }
         CoarseWindField best = null;
         long bestTick = Long.MIN_VALUE;
         for (CoarseWindField field : coarseWindFields.values()) {
@@ -482,6 +526,9 @@ public final class AeroVisualizer {
         localWindows.entrySet().removeIf(entry -> {
             return clientTickCounter - entry.getValue().lastUpdatedTick() > REGION_STALE_TICKS;
         });
+        if (latestWind != null && clientTickCounter - latestWind.lastUpdatedTick() > REGION_STALE_TICKS) {
+            latestWind = previousWind = null;
+        }
         coarseWindFields.entrySet().removeIf(entry -> {
             return clientTickCounter - entry.getValue().lastUpdatedTick() > REGION_STALE_TICKS;
         });
@@ -1474,6 +1521,7 @@ public final class AeroVisualizer {
             int sizeZ,
             short[] packedFlow,
             short[] packedAtmosphere,
+            long serverTick,
             long lastUpdatedTick
     ) {
         static CoarseWindField fromPayload(AeroCoarseWindPacket packet, long lastUpdatedTick) {
@@ -1486,6 +1534,7 @@ public final class AeroVisualizer {
                     Math.max(1, packet.getSizeZ()),
 					packet.getPackedFlow(),
 					packet.getPackedAtmosphere(),
+                    packet.getServerTick(),
                     lastUpdatedTick
             );
         }

@@ -20,7 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 final class StaticStore implements AutoCloseable {
     private static final int MAGIC = 0x41345353;
-    private static final int FORMAT_VERSION = 1;
+    // Rebuild v1 obstacle masks, which treated duct walls as open air.
+    private static final int FORMAT_VERSION = 2;
 
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "aero-static-store");

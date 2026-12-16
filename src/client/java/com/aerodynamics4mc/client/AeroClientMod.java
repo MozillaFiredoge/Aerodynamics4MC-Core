@@ -39,10 +39,13 @@ public final class AeroClientMod implements AeroClientWindRuntimeProvider {
 
 	private static AeroClientMod instance = null;
 	private final AeroVisualizer visualizer = new AeroVisualizer();
-	private final IrisWindBridge irisWindBridge = new IrisWindBridge(visualizer);
-	private final ClientWindAmbienceManager windAmbienceManager = new ClientWindAmbienceManager();
 	private final ClientMeteorologicalMapData meteorologicalMapData = new ClientMeteorologicalMapData();
 	private final ClientLocalWeatherData localWeatherData = new ClientLocalWeatherData();
+	private final ClientWindEnvironment windEnvironment = new ClientWindEnvironment(visualizer, localWeatherData);
+	private final WindSurfaceRenderer windSurfaceRenderer = new WindSurfaceRenderer(windEnvironment);
+	private final WindPennantRenderer windPennantRenderer = new WindPennantRenderer(windEnvironment);
+	private final IrisWindBridge irisWindBridge = new IrisWindBridge(windEnvironment);
+	private final ClientWindAmbienceManager windAmbienceManager = new ClientWindAmbienceManager(windEnvironment);
 	public final ClientL2Solver clientL2Solver = new ClientL2Solver(visualizer);
 	private final ClientLocalAirflowService localAirflowService = new ClientLocalAirflowService(clientL2Solver);
 
@@ -211,8 +214,7 @@ public final class AeroClientMod implements AeroClientWindRuntimeProvider {
 		if (active == null || world == null || position == null) {
 			return AeroWindSample.ZERO;
 		}
-		AeroWindSample sample = active.visualizer.sampleFlow(world.dimension().identifier(), position, policy);
-		return active.applyCinematicSampleOverride(world, position, sample);
+		return active.visualizer.sampleFlow(world.dimension().identifier(), position, policy);
 	}
 
 	public static AeroWindSample sampleFlow(A4mcWorldRef world, A4mcVec3 position) {
@@ -261,49 +263,6 @@ public final class AeroClientMod implements AeroClientWindRuntimeProvider {
 
 	private static A4mcId fromMinecraftId(Identifier id) {
 		return new A4mcId(id.getNamespace(), id.getPath());
-	}
-
-	private AeroWindSample applyCinematicSampleOverride(ClientLevel world, Vec3 position, AeroWindSample sample) {
-		AeroWindSample base = sample == null ? AeroWindSample.ZERO : sample;
-		float intensity = localWeatherData.stormVisualOverrideIntensity(world);
-		if (intensity <= 0.05f) {
-			return base;
-		}
-		Vec3 wind = ClientCinematicWind.stormWind(world, position, intensity, 2.40, 7.20);
-		if (wind.lengthSqr() <= 0.01) {
-			return base;
-		}
-
-		long time = world == null ? 0L : world.getGameTime();
-		Vec3 basePosition = position == null ? Vec3.ZERO : position;
-		double gustScale = 0.24
-				+ intensity * 0.32
-				+ Math.max(0.0, Math.sin(time * 0.11 + basePosition.x * 0.035 + basePosition.z * 0.021)) * 0.14;
-		Vec3 gust = wind.scale(gustScale);
-		float turbulence = Math.max(base.turbulenceIntensity(), 1.2f + intensity * 2.4f);
-		float mixing = Math.max(base.ablMixingStrength(), 0.45f + intensity * 0.55f);
-		return new AeroWindSample(
-				(float) wind.x,
-				(float) wind.y,
-				(float) wind.z,
-				base.pressure(),
-				AeroWindSample.Level.L2,
-				AeroWindSample.Authority.CLIENT_LOCAL,
-				base.l1Epoch(),
-				base.worldDeltaEpoch(),
-				base.l2Epoch(),
-				1.0f,
-				base.temperatureKelvin(),
-				base.humidity(),
-				turbulence,
-				(float) gust.x,
-				(float) gust.y,
-				(float) gust.z,
-				base.windShearXPerBlock(),
-				base.windShearZPerBlock(),
-				base.ablStability(),
-				mixing
-		);
 	}
 
 	public static void notifyBlockStateChanged(ClientLevel world, BlockPos pos, BlockState oldState, BlockState newState) {

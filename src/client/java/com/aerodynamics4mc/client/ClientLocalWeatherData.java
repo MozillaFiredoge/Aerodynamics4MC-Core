@@ -19,14 +19,24 @@ public final class ClientLocalWeatherData {
 
 	private volatile AeroLocalWeatherPacket latest;
 	private volatile long receivedGameTime;
+	private long firstPacketTime;
+	private Downpour downpour;
+	private ClientLevel previewLevel;
 	private float stormVisualOverride = Float.NaN;
 	private long stormVisualOverrideUntil = 0L;
 
 	public void update(AeroLocalWeatherPacket packet) {
-		latest = packet;
+		if (packet == null) {
+			latest = null;
+			return;
+		}
 		Minecraft minecraft = Minecraft.getInstance();
 		ClientLevel world = minecraft == null ? null : minecraft.level;
 		receivedGameTime = world == null ? 0L : world.getGameTime();
+		if (latest == null || !java.util.Objects.equals(packet.getDimensionType(), latest.getDimensionType())) {
+			firstPacketTime = receivedGameTime;
+		}
+		latest = packet;
 	}
 
 	public void clear() {
@@ -39,17 +49,58 @@ public final class ClientLocalWeatherData {
 		return activePacket(world) != null;
 	}
 
+	void startDownpour(ClientLevel world, double shoreZ) {
+		clearStormVisualOverride();
+		previewLevel = world;
+		downpour = new Downpour(world.getGameTime(), shoreZ);
+	}
+
+	Downpour downpour(Level world) {
+		if (downpour != null && world instanceof ClientLevel && (previewLevel != world || !downpour.active(world.getGameTime()))) {
+			clearStormVisualOverride();
+		}
+		return downpour;
+	}
+
 	public float localRainLevel(Level world, float fallback) {
+		Vec3 camera = cameraPosition();
+		if (camera == null || world == null) return fallback;
+		Downpour band = downpour(world);
+		// Vanilla gates ALL columns on one value. Include the wet end of the near field.
+		if (band != null) {
+			long tick = world.getGameTime();
+			return Math.max(band.rain(tick, camera.z),
+					Math.max(band.rain(tick, camera.z + 10), band.rain(tick, camera.z - 10)));
+		}
+		float storm = activeStormVisualOverride(world);
+		if (storm > 0) return storm;
 		AeroLocalWeatherPacket packet = activePacket(world);
-		if (packet == null) {
+		if (packet == null || !contains(packet, Mth.floor(camera.x), Mth.floor(camera.z))) {
 			return Mth.clamp(fallback, 0.0f, 1.0f);
 		}
-		Vec3 cameraPosition = cameraPosition();
-		if (cameraPosition == null) {
-			return 0.0f;
-		}
+		return maxSampledChannel(packet, camera, AeroLocalWeatherPacket.CH_PRECIPITATION) * fieldFade(world);
+	}
 
-		return Mth.clamp(maxSampledChannel(packet, cameraPosition, AeroLocalWeatherPacket.CH_PRECIPITATION), 0.0f, 1.0f);
+	/** Extra cloud cover for rendering. Never write rain/thunder levels to the level itself. */
+	public float cloudCover(ClientLevel world) {
+		Downpour band = downpour(world);
+		Vec3 camera = cameraPosition();
+		if (camera == null || world == null) return 0;
+		if (band != null) return band.cloud(world.getGameTime(), camera.z);
+		float storm = activeStormVisualOverride(world);
+		if (storm > 0) return storm;
+		AeroLocalWeatherPacket packet = activePacket(world);
+		int x = Mth.floor(camera.x), z = Mth.floor(camera.z);
+		if (packet == null || !contains(packet, x, z)) return 0;
+		float rain = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_PRECIPITATION);
+		float cloud = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_CLOUD_WATER);
+		float cover = Math.max(smoothstep(0.08f, 0.85f, rain),0.52f*smoothstep(0.18f,0.95f,cloud));
+		return Math.max(0, cover * fieldFade(world) - world.getRainLevel(1.0f));
+	}
+
+	// The first field after joining may still be the unconverged initial moisture grid.
+	private float fieldFade(Level world) {
+		return smoothstep(60, 120, world.getGameTime() - firstPacketTime);
 	}
 
 	public float stormVisualIntensity(Level world, float fallbackRain, float fallbackThunder) {
@@ -63,10 +114,11 @@ public final class ClientLocalWeatherData {
 
 		float precipitation = maxSampledChannel(packet, cameraPosition, AeroLocalWeatherPacket.CH_PRECIPITATION);
 		float cloudWater = maxSampledChannel(packet, cameraPosition, AeroLocalWeatherPacket.CH_CLOUD_WATER);
-		return Mth.clamp(Math.max(Math.max(fallback, override), Math.max(precipitation, cloudWater * 0.75f)), 0.0f, 1.0f);
+		return Mth.clamp(Math.max(Math.max(fallback, override), Math.max(precipitation, cloudWater * 0.75f) * fieldFade(world)), 0.0f, 1.0f);
 	}
 
 	public void setStormVisualOverride(float intensity, int durationSeconds, Level world) {
+		clearStormVisualOverride();
 		stormVisualOverride = Mth.clamp(Float.isFinite(intensity) ? intensity : 0.0f, 0.0f, 1.0f);
 		if (durationSeconds <= 0 || world == null) {
 			stormVisualOverrideUntil = OVERRIDE_INFINITE_UNTIL;
@@ -77,6 +129,8 @@ public final class ClientLocalWeatherData {
 	}
 
 	public void clearStormVisualOverride() {
+		downpour = null;
+		previewLevel = null;
 		stormVisualOverride = Float.NaN;
 		stormVisualOverrideUntil = 0L;
 	}
@@ -86,6 +140,10 @@ public final class ClientLocalWeatherData {
 	}
 
 	public String stormVisualOverrideStatus(Level world) {
+		if (downpour(world) != null) {
+			long left = downpour.start() + Downpour.TICKS - clientGameTime(world);
+			return "Downpour moving north, " + Math.max(0L, (left + 19L) / 20L) + " s left";
+		}
 		float override = activeStormVisualOverride(world);
 		if (!(override > 0.0f)) {
 			return "Cinematic storm visual override is off";
@@ -98,32 +156,78 @@ public final class ClientLocalWeatherData {
 		return String.format(java.util.Locale.ROOT, "Cinematic storm visual override %.2f is active for %d s", override, (remainingTicks + 19L) / 20L);
 	}
 
-	public Biome.Precipitation precipitationAt(Level world, BlockPos pos) {
-		AeroLocalWeatherPacket packet = activePacket(world);
-		if (packet == null || pos == null) {
-			return null;
+	/** Surface dust needs the candidate column, not the strongest shower near the camera. */
+	public float precipitationIntensityAt(ClientLevel world, BlockPos pos) {
+		return intensity(world, pos, world.getRainLevel(1.0f));
+	}
+
+	/** Continuous rain for impacts and mist. Snow keeps the vanilla snow renderer. */
+	float rainAt(ClientLevel world, BlockPos pos) {
+		float value = intensity(world, pos, -1);
+		if (value < 0) {
+			if (world.getRainLevel(1) <= 0) return 0;
+			//? >=1.21.11 {
+			Biome.Precipitation type = world.getBiome(pos).value().getPrecipitationAt(pos, world.getSeaLevel());
+			//?} else {
+			/*Biome.Precipitation type = world.getBiome(pos).value().getPrecipitationAt(pos);
+			*///?}
+			return type == Biome.Precipitation.RAIN ? world.getRainLevel(1) : 0;
 		}
-		float precipitation = sampleChannel(packet, pos.getX(), pos.getZ(), AeroLocalWeatherPacket.CH_PRECIPITATION);
+		if (value == 0 || downpour != null || stormVisualOverride > 0) return value;
+		AeroLocalWeatherPacket packet = activePacket(world);
+		return packet != null && sampleChannel(packet, pos.getX(), pos.getZ(), AeroLocalWeatherPacket.CH_SNOW_FRACTION) > 0.52f
+				? 0 : value;
+	}
+
+	static boolean contains(AeroLocalWeatherPacket packet, int x, int z) {
+		double u = packet.gridX(x) + 0.5, v = packet.gridZ(z) + 0.5;
+		return u >= 0 && v >= 0 && u < packet.getGridWidth() && v < packet.getGridWidth();
+	}
+
+	private float intensity(Level world, BlockPos pos, float fallback) {
+		Downpour band = downpour(world);
+		if (band != null) return band.rain(world.getGameTime(), pos.getZ() + 0.5);
+		float storm = activeStormVisualOverride(world);
+		if (storm > 0) return storm;
+		AeroLocalWeatherPacket packet = activePacket(world);
+		if (packet == null || !contains(packet, pos.getX(), pos.getZ())) return fallback;
+		float value = sampleChannel(packet, pos.getX(), pos.getZ(), AeroLocalWeatherPacket.CH_PRECIPITATION) * fieldFade(world);
+		// The server also excludes dry biomes. The explicit preview is independent of the live field.
+		if (value > 0 && (!world.isLoaded(pos) || !world.getBiome(pos).value().hasPrecipitation())) return 0;
+		return value;
+	}
+
+	public Biome.Precipitation precipitationAt(Level world, BlockPos pos) {
+		if (pos == null || world == null) return null;
+		float precipitation = intensity(world, pos, -1);
+		if (precipitation < 0) return null;
+		boolean preview = downpour != null || stormVisualOverride > 0;
+		AeroLocalWeatherPacket packet = preview ? null : activePacket(world);
+		long salt = packet == null ? 0 : packet.getServerTick() / 80L;
+		float snow = packet == null ? 0 : sampleChannel(packet, pos.getX(), pos.getZ(), AeroLocalWeatherPacket.CH_SNOW_FRACTION);
+		return precipitationType(pos, precipitation, snow, salt);
+	}
+
+	static Biome.Precipitation precipitationType(BlockPos pos, float precipitation, float snowFraction, long salt) {
 		if (precipitation < MIN_VISIBLE_PRECIPITATION) {
 			return Biome.Precipitation.NONE;
 		}
 
 		float coverage = smoothstep(MIN_VISIBLE_PRECIPITATION, 0.72f, precipitation);
-		if (coverage < 0.985f && stableHashUnit(pos.getX(), pos.getZ(), packet.getServerTick() / 80L) > coverage) {
+		if (coverage < 0.985f && stableHashUnit(pos.getX(), pos.getZ(), salt) > coverage) {
 			return Biome.Precipitation.NONE;
 		}
 
-		float snowFraction = sampleChannel(packet, pos.getX(), pos.getZ(), AeroLocalWeatherPacket.CH_SNOW_FRACTION);
 		return snowFraction > 0.52f ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
 	}
 
-	private AeroLocalWeatherPacket activePacket(Level world) {
+	AeroLocalWeatherPacket activePacket(Level world) {
 		AeroLocalWeatherPacket packet = latest;
 		if (packet == null || world == null || packet.getGridWidth() <= 0 || packet.getCellSizeBlocks() <= 0) {
 			return null;
 		}
 		short[] packed = packet.getPackedWeather();
-		int expectedLength = packet.getGridWidth() * packet.getGridWidth() * AeroLocalWeatherPacket.CHANNEL_COUNT;
+		long expectedLength = (long) packet.getGridWidth() * packet.getGridWidth() * AeroLocalWeatherPacket.CHANNEL_COUNT;
 		if (packed == null || packed.length != expectedLength) {
 			return null;
 		}
@@ -131,9 +235,9 @@ public final class ClientLocalWeatherData {
 		if (!dimension.equals(packet.getDimensionType())) {
 			return null;
 		}
-		if (world instanceof ClientLevel clientLevel && receivedGameTime > 0L) {
+		if (world instanceof ClientLevel clientLevel) {
 			long age = clientLevel.getGameTime() - receivedGameTime;
-			if (age > STALE_AFTER_TICKS) {
+			if (age < 0 || age > STALE_AFTER_TICKS) {
 				return null;
 			}
 		}
@@ -141,6 +245,10 @@ public final class ClientLocalWeatherData {
 	}
 
 	private float activeStormVisualOverride(Level world) {
+		if (downpour(world) != null) {
+			Vec3 camera = cameraPosition();
+			return camera == null ? 0 : downpour.wind(clientGameTime(world), camera.z);
+		}
 		if (!Float.isFinite(stormVisualOverride)) {
 			return 0.0f;
 		}
@@ -191,8 +299,8 @@ public final class ClientLocalWeatherData {
 		if (channel < 0 || channel >= AeroLocalWeatherPacket.CHANNEL_COUNT || gridWidth <= 0) {
 			return 0.0f;
 		}
-		double gridX = blockX / (double) packet.getCellSizeBlocks() - packet.getOriginCellX() - 0.5;
-		double gridZ = blockZ / (double) packet.getCellSizeBlocks() - packet.getOriginCellZ() - 0.5;
+		double gridX = packet.gridX(blockX);
+		double gridZ = packet.gridZ(blockZ);
 		int x0 = Mth.floor(gridX);
 		int z0 = Mth.floor(gridZ);
 		float tx = (float) (gridX - x0);
@@ -209,7 +317,7 @@ public final class ClientLocalWeatherData {
 		return Mth.clamp(Mth.lerp(tz, vx0, vx1), 0.0f, 1.0f);
 	}
 
-	private float channelAt(AeroLocalWeatherPacket packet, int localX, int localZ, int channel) {
+	static float channelAt(AeroLocalWeatherPacket packet, int localX, int localZ, int channel) {
 		int index = (localX * packet.getGridWidth() + localZ) * AeroLocalWeatherPacket.CHANNEL_COUNT + channel;
 		short[] packed = packet.getPackedWeather();
 		if (index < 0 || packed == null || index >= packed.length) {
@@ -223,7 +331,7 @@ public final class ClientLocalWeatherData {
 		return Mth.clamp(index, 0, Math.max(0, size - 1));
 	}
 
-	private float smoothstep(float edge0, float edge1, float value) {
+	private static float smoothstep(float edge0, float edge1, float value) {
 		if (!(edge1 > edge0)) {
 			return value >= edge1 ? 1.0f : 0.0f;
 		}
@@ -231,7 +339,7 @@ public final class ClientLocalWeatherData {
 		return t * t * (3.0f - 2.0f * t);
 	}
 
-	private float stableHashUnit(int x, int z, long salt) {
+	private static float stableHashUnit(int x, int z, long salt) {
 		long h = (long) x * 341873128712L ^ (long) z * 132897987541L ^ salt * 42317861L;
 		h ^= h >>> 33;
 		h *= 0xff51afd7ed558ccdL;

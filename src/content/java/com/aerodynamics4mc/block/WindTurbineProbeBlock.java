@@ -14,20 +14,33 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.Locale;
 
 public class WindTurbineProbeBlock extends BaseEntityBlock {
     public static final MapCodec<WindTurbineProbeBlock> CODEC = simpleCodec(WindTurbineProbeBlock::new);
+    public static final BooleanProperty TUNNEL_MODE = BooleanProperty.create("tunnel_mode");
+    public static final IntegerProperty POWER = BlockStateProperties.POWER;
 
     protected WindTurbineProbeBlock(Properties properties) {
         super(properties);
+        registerDefaultState(defaultBlockState().setValue(TUNNEL_MODE, false).setValue(POWER, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(TUNNEL_MODE, POWER);
     }
 
     @Override
@@ -56,6 +69,9 @@ public class WindTurbineProbeBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState blockState, Level level, BlockPos blockPos, Player player, BlockHitResult blockHitResult) {
+        if (!player.getMainHandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
         return showStatus(blockState, level, blockPos, player);
     }
 
@@ -66,12 +82,12 @@ public class WindTurbineProbeBlock extends BaseEntityBlock {
 
     @Override
     protected int getSignal(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos, Direction direction) {
-        return redstonePower(blockGetter, blockPos);
+        return blockState.getValue(POWER);
     }
 
     @Override
     protected int getDirectSignal(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos, Direction direction) {
-        return redstonePower(blockGetter, blockPos);
+        return blockState.getValue(POWER);
     }
 
     private InteractionResult showStatus(BlockState state, Level world, BlockPos pos, Player player) {
@@ -85,7 +101,16 @@ public class WindTurbineProbeBlock extends BaseEntityBlock {
         if (!(blockEntity instanceof WindTurbineProbeBlockEntity probe)) {
             return InteractionResult.PASS;
         }
+        if (player.isShiftKeyDown() && player.mayBuild()) {
+            state = state.cycle(TUNNEL_MODE);
+            world.setBlockAndUpdate(pos, state);
+        }
         probe.sampleNow(serverWorld, state);
+        if (state.getValue(TUNNEL_MODE)) {
+            player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_turbine_probe.tunnel",
+                    format(probe.lastFanSpeed()), probe.redstonePower()).withStyle(ChatFormatting.AQUA), true);
+            return InteractionResult.SUCCESS;
+        }
         if (!probe.hasSample()) {
             player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_turbine_probe.no_flow").withStyle(ChatFormatting.GRAY), false);
             return InteractionResult.SUCCESS;
@@ -122,14 +147,6 @@ public class WindTurbineProbeBlock extends BaseEntityBlock {
                 false
         );
         return InteractionResult.SUCCESS;
-    }
-
-    private static int redstonePower(BlockGetter world, BlockPos pos) {
-        BlockEntity blockEntity = world.getBlockEntity(pos);
-        if (blockEntity instanceof WindTurbineProbeBlockEntity probe) {
-            return probe.redstonePower();
-        }
-        return 0;
     }
 
     private static String format(double value) {

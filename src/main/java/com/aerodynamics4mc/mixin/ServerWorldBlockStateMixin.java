@@ -20,20 +20,28 @@ abstract class ServerWorldBlockStateMixin {
     private static final ThreadLocal<ArrayDeque<ChangeContext>> A4MC_BLOCK_CHANGE_STACK =
             ThreadLocal.withInitial(ArrayDeque::new);
 
-    @Inject(
-            method = {"precipitationAt", "getPrecipitationAt", "getPrecipitation"},
-            at = @At("HEAD"),
-            cancellable = true,
-            require = 0
-    )
+    //? >=1.21.11 {
+    @Inject(method = "precipitationAt", at = @At("HEAD"), cancellable = true)
     private void a4mc$useLocalPrecipitation(BlockPos pos, CallbackInfoReturnable<Biome.Precipitation> cir) {
-        if (!((Object) this instanceof ServerLevel world)) {
-            return;
-        }
-        Biome.Precipitation precipitation = AeroServerRuntime.getInstance().localPrecipitationAt(world, pos);
+        Biome.Precipitation precipitation = a4mc$localPrecipitation(pos);
         if (precipitation != null) {
             cir.setReturnValue(precipitation);
         }
+    }
+    //?} <1.21.11 {
+    /*@Inject(method = "isRainingAt", at = @At("HEAD"), cancellable = true)
+    private void a4mc$useLocalRain(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        Biome.Precipitation precipitation = a4mc$localPrecipitation(pos);
+        if (precipitation != null) {
+            cir.setReturnValue(precipitation == Biome.Precipitation.RAIN);
+        }
+    }
+    *///?}
+
+    @Unique
+    private Biome.Precipitation a4mc$localPrecipitation(BlockPos pos) {
+        return (Object) this instanceof ServerLevel world
+                ? AeroServerRuntime.getInstance().localPrecipitationAt(world, pos) : null;
     }
 
     @Inject(

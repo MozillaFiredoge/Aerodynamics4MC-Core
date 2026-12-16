@@ -306,6 +306,16 @@ public final class AeroServerRuntime {
 	public final Map<WindowKey, RegionRecord> regions = new HashMap<>();
 	public static final NativeSimulationBridge simulationBridge = new NativeSimulationBridge();
 	public final SeedTerrainProvider seedTerrainProvider = new WorldgenSeedTerrainProvider();
+	private final Map<ResourceKey<Level>, WorldWeather> weatherByDimension = new HashMap<>();
+
+	WorldWeather weatherFor(ServerLevel world) {
+		return weatherByDimension.computeIfAbsent(world.dimension(), ignored -> new WorldWeather(world));
+	}
+
+	void selectWeather(ServerLevel world, WorldWeather.Mode mode) throws IOException {
+		weatherFor(world).select(mode);
+		backgroundRefreshFocus.remove(world.dimension());
+	}
 	public static final NestedBoundaryCoupler nestedBoundaryCoupler = new NestedBoundaryCoupler();
 	public static final WorldMirror worldMirror = new WorldMirror();
 	public final DynamicStore dynamicStore = new DynamicStore();
@@ -345,7 +355,7 @@ public final class AeroServerRuntime {
 	public final Map<UUID, CoarseWindSyncState> lastCoarseWindSyncStates = new HashMap<>();
 	public final Map<UUID, LocalWeatherSyncState> lastLocalWeatherSyncStates = new HashMap<>();
 	public final Map<UUID, FlowAtlasSyncState> lastFlowAtlasSyncStates = new HashMap<>();
-	public final Map<ResourceKey<Level>, LocalWeatherServerState> localWeatherServerStates = new HashMap<>();
+	public final Map<ResourceKey<Level>, List<LocalWeatherServerState>> localWeatherServerStates = new HashMap<>();
 	public final Set<UUID> clientLocalL2Players = ConcurrentHashMap.newKeySet();
 	public final Map<WindowKey, Integer> zeroAtlasHoldUntilTick = new HashMap<>();
 	public final Set<WindowKey> mirrorOnlyPrewarmedWindowKeys = new HashSet<>();
@@ -719,7 +729,7 @@ public final class AeroServerRuntime {
 		if (world == null || position == null) {
 			return GameplayWindSample.ZERO;
 		}
-		return INSTANCE.sampleGameplayWind(world.dimension(), BlockPos.containing(position), policy);
+		return INSTANCE.gameplayAt(world, BlockPos.containing(position), policy);
 	}
 
 	public static GameplayWindSample sampleGameplay(ServerPlayer player, Vec3 position) {
@@ -730,8 +740,8 @@ public final class AeroServerRuntime {
 		if (player == null || position == null) {
 			return GameplayWindSample.ZERO;
 		}
-		return INSTANCE.sampleGameplayWind(
-				player.level().dimension(),
+		return INSTANCE.gameplayAt(
+				player.level(),
 				BlockPos.containing(position),
 				effectiveSamplePolicyForPlayer(player, policy)
 		);
@@ -775,7 +785,7 @@ public final class AeroServerRuntime {
 		if (world == null || position == null) {
 			return GameplayWindSample.ZERO;
 		}
-		return INSTANCE.sampleGameplayWind(world.dimension(), position, policy);
+		return INSTANCE.gameplayAt(world, position, policy);
 	}
 
 	public static GameplayWindSample sampleGameplay(ServerPlayer player, BlockPos position) {
@@ -786,8 +796,8 @@ public final class AeroServerRuntime {
 		if (player == null || position == null) {
 			return GameplayWindSample.ZERO;
 		}
-		return INSTANCE.sampleGameplayWind(
-				player.level().dimension(),
+		return INSTANCE.gameplayAt(
+				player.level(),
 				position,
 				effectiveSamplePolicyForPlayer(player, policy)
 		);
@@ -829,6 +839,17 @@ public final class AeroServerRuntime {
 		synchronized (simulationStateLock) {
 			return sampleWindLocked(worldKey, position, policy);
 		}
+	}
+
+	private GameplayWindSample gameplayAt(Level level, BlockPos pos, SamplePolicy policy) {
+		if (!(level instanceof ServerLevel server)) return GameplayWindSample.ZERO;
+		GameplayWindSample wind;
+		synchronized (simulationStateLock) {
+			wind = sampleGameplayWind(server.dimension(),pos,policy);
+			var grid = mesoscaleMetGrids.get(server.dimension());
+			if (grid == null || grid.snapshot().thermal() == null) return wind;
+		}
+		return NaturalExposure.apply(server,pos,wind);
 	}
 
 	private GameplayWindSample sampleGameplayWind(ResourceKey<Level> worldKey, BlockPos position, SamplePolicy policy) {
@@ -982,6 +1003,8 @@ public final class AeroServerRuntime {
 	public void onWorldUnload(ServerLevel world) {
 		runMainThreadCallbackProfiled(CALLBACK_PHASE_WORLD_UNLOAD, () -> {
 			worldMirror.onLevelUnload(world);
+			WorldWeather weather = weatherByDimension.remove(world.dimension());
+			if (weather != null) weather.close();
 			backgroundMetGrids.remove(world.dimension());
 			WorldScaleDriver driver = worldScaleDrivers.remove(world.dimension());
 			saveWorldScaleDriver(world, driver);
@@ -1747,6 +1770,12 @@ public final class AeroServerRuntime {
 		phaseStartNanos = System.nanoTime();
 		updateSimulationFocus(server);
 		recordMainThreadPhase(MAIN_THREAD_PHASE_FOCUS, System.nanoTime() - phaseStartNanos);
+		for (ServerLevel world : server.getAllLevels()) {
+			if (world.players().isEmpty()) continue;
+			WorldWeather weather = weatherFor(world);
+			if (weather.mode() != WorldWeather.Mode.CLASSIC)
+				weather.survey(world, backgroundFocusFor(world,world.players()));
+		}
 		if (tickCounter == 1 || tickCounter % MESOSCALE_REFRESH_TICKS == 0 || backgroundFocusMoved(server)) {
 			phaseStartNanos = System.nanoTime();
 			pendingBackgroundRefreshBatch = captureBackgroundRefreshBatch(server);
@@ -1927,6 +1956,9 @@ public final class AeroServerRuntime {
 		}
 		mesoscaleMetGrids.clear();
 		backgroundRefreshFocus.clear();
+		weatherByDimension.values().forEach(WorldWeather::close);
+		weatherByDimension.clear();
+		pendingBackgroundRefreshBatch = null;
 		localWeatherServerStates.clear();
 		pendingNestedFeedbackBins.clear();
 		nestedFeedbackRuntimeDiagnostics.clear();
@@ -1973,6 +2005,7 @@ public final class AeroServerRuntime {
 			BlockPos previous = backgroundRefreshFocus.get(world.dimension());
 			if (previous == null) return true;
 			BlockPos next = backgroundFocusFor(world, world.players());
+			if (weatherFor(world).remoteMoved(threshold)) return true;
 			if (Math.abs((long) next.getX() - previous.getX()) >= threshold
 					|| Math.abs((long) next.getZ() - previous.getZ()) >= threshold) return true;
 		}
@@ -1994,7 +2027,7 @@ public final class AeroServerRuntime {
 		}
 		int focusX = Mth.floor(sumX / players.size());
 		int focusZ = Mth.floor(sumZ / players.size());
-		return new BlockPos(focusX, world.getSeaLevel(), focusZ);
+		return weatherFor(world).focus(players,new BlockPos(focusX, world.getSeaLevel(), focusZ),period);
 	}
 
 	private BackgroundRefreshBatch captureBackgroundRefreshBatch(MinecraftServer server) {
@@ -2009,6 +2042,7 @@ public final class AeroServerRuntime {
 			requests.put(
 					world.dimension(),
 					new BackgroundRefreshRequest(
+							weatherFor(world).capture(world.getGameTime()),
 							world,
 							focus,
 							new WorldEnvironmentSnapshot(
@@ -2071,7 +2105,7 @@ public final class AeroServerRuntime {
 		ResourceKey<Level> worldKey = work.worldKey();
 		BackgroundRefreshRequest request = work.request();
 		WorldScaleDriver driver = work.driver();
-		boolean newDriver = driver == null;
+		boolean newDriver = driver == null && !request.weather().natural();
 		if (newDriver) {
 			driver = loadWorldScaleDriver(request.world());
 		}
@@ -2101,29 +2135,36 @@ public final class AeroServerRuntime {
 		MesoscaleGrid.DiagnosticsSummary diagnosticsSummary = mesoscale.diagnosticsSummary(request.focus());
 		long diagnosticsNanos = System.nanoTime() - phaseStartNanos;
 		phaseStartNanos = System.nanoTime();
-		driver.advance(
-				request.world(),
-				request.environmentSnapshot(),
-				work.tickCounter(),
-				SOLVER_STEP_SECONDS,
-				diagnosticsSummary,
-				mesoscale,
-				request.focus()
-		);
-		long driverNanos = System.nanoTime() - phaseStartNanos;
-		phaseStartNanos = System.nanoTime();
-		grid.refresh(
-				request.world(),
-				request.environmentSnapshot(),
-				request.focus(),
-				work.tickCounter(),
-				SOLVER_STEP_SECONDS,
-				seedTerrainProvider,
-				driver
-		);
-		long l0Nanos = System.nanoTime() - phaseStartNanos;
-		phaseStartNanos = System.nanoTime();
-		mesoscale.refresh(request.world(), request.focus(), work.tickCounter(), SOLVER_STEP_SECONDS, seedTerrainProvider, grid);
+		long driverNanos = 0, l0Nanos = 0;
+		if (!request.weather().natural()) {
+			driver.advance(
+					request.world(),
+					request.environmentSnapshot(),
+					work.tickCounter(),
+					SOLVER_STEP_SECONDS,
+					diagnosticsSummary,
+					mesoscale,
+					request.focus()
+			);
+			driverNanos = System.nanoTime() - phaseStartNanos;
+			phaseStartNanos = System.nanoTime();
+			grid.refresh(
+					request.world(),
+					request.environmentSnapshot(),
+					request.focus(),
+					work.tickCounter(),
+					SOLVER_STEP_SECONDS,
+					seedTerrainProvider,
+					driver
+			);
+			l0Nanos = System.nanoTime() - phaseStartNanos;
+			phaseStartNanos = System.nanoTime();
+			mesoscale.refresh(request.world(), request.focus(), work.tickCounter(), SOLVER_STEP_SECONDS, seedTerrainProvider, grid);
+		}
+		if (request.weather().engine() != null) {
+			request.weather().engine().advance(request.weather(),request.world(),request.focus(),work.tickCounter(),
+					request.environmentSnapshot().timeOfDay(),seedTerrainProvider,grid,mesoscale);
+		}
 		long l1Nanos = System.nanoTime() - phaseStartNanos;
 		phaseStartNanos = System.nanoTime();
 		mesoscale.applyPendingNestedFeedback(drainPendingNestedFeedback(work.feedbackQueue()));
@@ -2134,7 +2175,7 @@ public final class AeroServerRuntime {
 			BackgroundMetGrid finalGrid = grid;
 			MesoscaleGrid finalMesoscale = mesoscale;
 			synchronized (simulationStateLock) {
-				worldScaleDrivers.putIfAbsent(worldKey, finalDriver);
+				if (finalDriver != null) worldScaleDrivers.putIfAbsent(worldKey, finalDriver);
 				backgroundMetGrids.putIfAbsent(worldKey, finalGrid);
 				mesoscaleMetGrids.putIfAbsent(worldKey, finalMesoscale);
 			}
@@ -5478,6 +5519,8 @@ public final class AeroServerRuntime {
 
 
 	private List<TornadoRegionDescriptor> collectTornadoRegionDescriptors(WindowKey key) {
+		MesoscaleGrid active = mesoscaleMetGrids.get(key.worldKey());
+		if (active != null && active.snapshot().thermal() != null) return List.of();
 		WorldScaleDriver driver = worldScaleDrivers.get(key.worldKey());
 		if (driver == null) {
 			return List.of();
@@ -5747,7 +5790,7 @@ public final class AeroServerRuntime {
 	}
 
 	private static boolean isSolidObstacle(ServerLevel world, BlockPos pos, BlockState state) {
-		if (state.isAir() || AeroBlockBehaviors.isDuct(state)) {
+		if (state.isAir()) {
 			return false;
 		}
 		return !state.getCollisionShape(world, pos).isEmpty();
@@ -6188,10 +6231,35 @@ public final class AeroServerRuntime {
         return com.aerodynamics4mc.api.AeroWindLimits.limitWeatherSample(sampleCoarseWindUnchecked(worldKey,probePos));
     }
 
+    /** Point-in-time instrument data from the same publication as the gameplay wind. */
+    public record SurfaceWeatherReading(float waterFraction, float groundK, float airK, float pressurePa,
+                                        float cloudMm, float rainMmHour, float east, float south, float soilMm) {}
+
+    public static SurfaceWeatherReading surfaceWeatherAt(ServerLevel world, BlockPos pos) {
+        var sample = sampleMesoscaleMet(world.dimension(),pos);
+        if (sample == null || sample.thermal() == null) return null;
+        var c = sample.thermal();
+        float f = world.getServer().isSameThread() ? NaturalExposure.openness(world,pos,sample.windX(),sample.windZ()) : 1;
+        return new SurfaceWeatherReading(c.terrain().waterFraction(),c.surfaceK(),c.airK(),c.pressurePa(),
+                c.cloudMm(),c.rainMmHour(),f*sample.windX(),f*sample.windZ(),c.soilMm());
+    }
+
     private AeroWindSample sampleCoarseWindUnchecked(ResourceKey<Level> worldKey, BlockPos probePos) {
 		MesoscaleGrid.Sample mesoscaleSample = sampleMesoscaleMet(worldKey, probePos);
 		if (mesoscaleSample != null) {
 			float horizontalSpeed = windSpeed(mesoscaleSample.windX(), mesoscaleSample.windZ());
+			// Preserve the solved vertical flux and pressure. Procedural gusts would
+			// otherwise reintroduce motion even over a motionless, uniform surface.
+			if (mesoscaleSample.thermal() != null) {
+				return AeroWindSample.serverAuthoritative(
+						mesoscaleSample.windX(), mesoscaleSample.windY(), mesoscaleSample.windZ(),
+						mesoscaleSample.thermal().pressurePa(), AeroWindSample.Level.L1, tickCounter,
+						AeroWindSample.UNKNOWN_EPOCH, AeroWindSample.UNKNOWN_EPOCH
+				).withAtmosphere(mesoscaleSample.ambientAirTemperatureKelvin(), mesoscaleSample.humidity(),
+						horizontalSpeed > 0 ? l1TurbulenceIntensity(mesoscaleSample,horizontalSpeed) : 0, 0, 0, 0,
+						mesoscaleSample.windShearXPerBlock(), mesoscaleSample.windShearZPerBlock(),
+						mesoscaleSample.ablStability(), mesoscaleSample.ablMixingStrength());
+			}
 			BackgroundMetGrid.Sample backgroundSample = sampleBackgroundMet(worldKey, probePos);
 			AeroWindSample sample = AeroWindSample.serverAuthoritative(
 					mesoscaleSample.windX(),
@@ -6234,7 +6302,9 @@ public final class AeroServerRuntime {
 					AeroWindSample.UNKNOWN_EPOCH,
 					AeroWindSample.UNKNOWN_EPOCH
 			);
-			float turbulence = l0TurbulenceIntensity(backgroundSample, horizontalSpeed);
+			BackgroundMetGrid background = backgroundMetGrids.get(worldKey);
+			float turbulence = background != null && background.hasThermalField()
+					? 0 : l0TurbulenceIntensity(backgroundSample, horizontalSpeed);
 			return sample.withAtmosphere(
 					backgroundSample.ambientAirTemperatureKelvin(),
 					backgroundSample.humidity(),
@@ -6341,16 +6411,11 @@ public final class AeroServerRuntime {
 			return 0.0f;
 		}
 		float speed = windSpeed(meanWindX, meanWindZ);
-		float dirX;
-		float dirZ;
-		if (speed > 0.20f) {
-			dirX = meanWindX / speed;
-			dirZ = meanWindZ / speed;
-		} else {
-			double fallbackAngle = pseudoAngle(pos);
-			dirX = (float) Math.cos(fallbackAngle);
-			dirZ = (float) Math.sin(fallbackAngle);
-		}
+		// A weak breeze still has a direction. A per-block fallback made a moving
+		// boat encounter unrelated, often opposing gusts on every block boundary.
+		float dirX = speed > 0.0f ? meanWindX / speed : 0.0f;
+		float dirZ = speed > 0.0f ? meanWindZ / speed : 0.0f;
+		double horizontalGust = gustPotential * Math.min(1.0f, speed / 0.20f);
 
 		double timeSeconds = tick * SOLVER_STEP_SECONDS;
 		double along = pos.getX() * dirX + pos.getZ() * dirZ;
@@ -6359,11 +6424,11 @@ public final class AeroServerRuntime {
 		double bandB = Math.sin(along * 0.041 - timeSeconds * 0.95 + cross * 0.011 + 2.13);
 		double positiveBand = Math.max(0.0, bandA * 0.68 + bandB * 0.32);
 		double pulse = 0.28 + 0.72 * Math.pow(positiveBand, 1.35);
-		double alongGust = pulse * gustPotential;
+		double alongGust = pulse * horizontalGust;
 		double lateralPhase = pos.getX() * 0.013 - pos.getZ() * 0.021 + timeSeconds * 0.67 + 1.71;
-		double lateral = Math.sin(lateralPhase)
-				* gustPotential
-				* (0.10 + 0.14 * Mth.clamp(turbulenceIntensity / 3.0f, 0.0f, 1.0f));
+		// Keep gusts primarily along the flow, including between pulses in light air.
+		double spread = 0.10 + 0.14 * Mth.clamp(turbulenceIntensity / 3.0f, 0.0f, 1.0f);
+		double lateral = Math.sin(lateralPhase) * Math.min(horizontalGust * spread, (speed + alongGust) * 0.12);
 		if (axis == 0) {
 			return (float) (dirX * alongGust - dirZ * lateral);
 		}
@@ -6372,16 +6437,6 @@ public final class AeroServerRuntime {
 		}
 		double verticalPhase = pos.getX() * 0.019 + pos.getY() * 0.037 - pos.getZ() * 0.016 + timeSeconds * 0.58;
 		return (float) (Math.sin(verticalPhase) * Math.min(0.45f, gustPotential * 0.12f));
-	}
-
-	private static double pseudoAngle(BlockPos pos) {
-		long value = pos.asLong() ^ 0x9E3779B97F4A7C15L;
-		value ^= value >>> 33;
-		value *= 0xff51afd7ed558ccdL;
-		value ^= value >>> 33;
-		value *= 0xc4ceb9fe1a85ec53L;
-		value ^= value >>> 33;
-		return ((value >>> 11) * 0x1.0p-53) * Math.PI * 2.0;
 	}
 
 	private SampledPoint sampleCoarsePointLocked(ResourceKey<Level> worldKey, BlockPos probePos) {
@@ -6663,7 +6718,7 @@ public final class AeroServerRuntime {
 			return;
 		}
 
-		MesoscaleGrid.Snapshot snapshot = grid.snapshot();
+		MesoscaleGrid.Snapshot snapshot = grid.snapshotAt(player.blockPosition());
 		if (snapshot.gridWidth() <= 0 || snapshot.activeLayers() <= 0) {
 			if (openScreen) {
 				player.displayClientMessage(Component.translatable("message.aerodynamics4mc.meteorological_map.no_grid"), false);
@@ -6809,7 +6864,7 @@ public final class AeroServerRuntime {
 			return null;
 		}
 		//?}
-		LocalWeatherServerState state = localWeatherStateFor(world);
+		LocalWeatherServerState state = localWeatherStateFor(world,pos);
 		BlockPos gridPos = state == null ? null : state.nearestCopy(pos, WorldWrap.periodBlocks(world));
 		if (state == null || !state.covers(gridPos)) {
 			return null;
@@ -6839,26 +6894,22 @@ public final class AeroServerRuntime {
 		return snowFraction > 0.52f ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN;
 	}
 
-	private LocalWeatherServerState localWeatherStateFor(ServerLevel world) {
-		ResourceKey<Level> worldKey = world.dimension();
-		LocalWeatherServerState cached = localWeatherServerStates.get(worldKey);
-		if (cached != null && tickCounter - cached.runtimeTick() <= LOCAL_WEATHER_SERVER_STATE_MAX_AGE_TICKS) {
-			return cached;
-		}
-
+	private LocalWeatherServerState localWeatherStateFor(ServerLevel world, BlockPos pos) {
 		MesoscaleGrid grid;
 		synchronized (simulationStateLock) {
-			grid = mesoscaleMetGrids.get(worldKey);
+			grid = mesoscaleMetGrids.get(world.dimension());
 		}
 		if (grid == null) {
+			var states = localWeatherServerStates.get(world.dimension());
+			if (states != null) for (var state : states) {
+				if (tickCounter - state.runtimeTick() <= LOCAL_WEATHER_SERVER_STATE_MAX_AGE_TICKS
+						&& state.sourceSnapshot().covers(pos)) return state;
+			}
 			return null;
 		}
-		MesoscaleGrid.Snapshot snapshot = grid.snapshot();
-		if (snapshot.gridWidth() <= 0 || snapshot.activeLayers() <= 0) {
-			return null;
-		}
-		if (localWeatherPayload(world, snapshot) == null) return null;
-		return localWeatherServerStates.get(worldKey);
+		MesoscaleGrid.Snapshot snapshot = grid.snapshotAt(pos);
+		if (!snapshot.covers(pos)) return null;
+		return weatherPacketState(world, snapshot);
 	}
 
 	public void waitForSolverIdle() {
@@ -7110,21 +7161,32 @@ public final class AeroServerRuntime {
 			grid = mesoscaleMetGrids.get(world.dimension());
 		}
 		if (grid == null) return null;
-		MesoscaleGrid.Snapshot snapshot = grid.snapshot();
+		MesoscaleGrid.Snapshot snapshot = grid.snapshotAt(player.blockPosition());
 		if (!snapshot.covers(player.blockPosition())) return null;
 		return localWeatherPayload(world, snapshot);
 	}
 
 	private AeroLocalWeatherPacket localWeatherPayload(ServerLevel world, MesoscaleGrid.Snapshot snapshot) {
-		LocalWeatherServerState cached = localWeatherServerStates.get(world.dimension());
-		if (cached != null && cached.sourceSnapshot() == snapshot) return cached.packet();
+		var state = weatherPacketState(world, snapshot);
+		return state == null ? null : state.packet();
+	}
+
+	// Cache by publication identity. Two crews may alternate requests in the
+	// same tick without either receiving the other region's precipitation.
+	private LocalWeatherServerState weatherPacketState(ServerLevel world, MesoscaleGrid.Snapshot snapshot) {
 		if (snapshot.gridWidth() <= 0 || snapshot.activeLayers() <= 0) return null;
-		AeroLocalWeatherPacket payload = LocalWeatherGrid.buildPacket(world.dimension().identifier(), snapshot);
-		if (payload != null) {
-			localWeatherServerStates.put(world.dimension(),
-					new LocalWeatherServerState(world.dimension(), payload, tickCounter, snapshot));
+		var states = localWeatherServerStates.computeIfAbsent(world.dimension(), ignored -> new ArrayList<>());
+		for (var state : states) {
+			if (state.sourceSnapshot() == snapshot) return state;
 		}
-		return payload;
+		AeroLocalWeatherPacket payload = LocalWeatherGrid.buildPacket(world.dimension().identifier(), snapshot);
+		if (payload == null) return null;
+		states.removeIf(state -> tickCounter - state.runtimeTick() > LOCAL_WEATHER_SERVER_STATE_MAX_AGE_TICKS
+				|| state.sourceSnapshot().lastTickProcessed() != snapshot.lastTickProcessed());
+		if (states.size() >= WorldWeather.MAX_WINDOWS) states.removeFirst();
+		var state = new LocalWeatherServerState(world.dimension(),payload,tickCounter,snapshot);
+		states.add(state);
+		return state;
 	}
 
 	private LocalWeatherSyncState localWeatherSyncStateFor(ServerPlayer player, AeroLocalWeatherPacket payload) {
@@ -7466,6 +7528,7 @@ public final class AeroServerRuntime {
 	}
 
 	private record BackgroundRefreshRequest(
+			WorldWeather.Input weather,
 			ServerLevel world,
 			BlockPos focus,
 			WorldEnvironmentSnapshot environmentSnapshot
@@ -7786,8 +7849,8 @@ public final class AeroServerRuntime {
 			if (pos == null || packet == null || packet.getGridWidth() <= 0 || packet.getCellSizeBlocks() <= 0) {
 				return false;
 			}
-			float gridX = gridCoordinate(pos.getX());
-			float gridZ = gridCoordinate(pos.getZ());
+			double gridX = packet.gridX(pos.getX());
+			double gridZ = packet.gridZ(pos.getZ());
 			float min = -0.5f;
 			float max = packet.getGridWidth() - 0.5f;
 			return gridX >= min && gridX <= max && gridZ >= min && gridZ <= max;
@@ -7802,12 +7865,12 @@ public final class AeroServerRuntime {
 			if (packed == null || gridWidth <= 0 || packed.length != gridWidth * gridWidth * AeroLocalWeatherPacket.CHANNEL_COUNT) {
 				return 0.0f;
 			}
-			float gridX = gridCoordinate(blockX);
-			float gridZ = gridCoordinate(blockZ);
+			double gridX = packet.gridX(blockX);
+			double gridZ = packet.gridZ(blockZ);
 			int x0 = Mth.floor(gridX);
 			int z0 = Mth.floor(gridZ);
-			float tx = gridX - x0;
-			float tz = gridZ - z0;
+			float tx = (float) (gridX - x0);
+			float tz = (float) (gridZ - z0);
 			int x1 = x0 + 1;
 			int z1 = z0 + 1;
 
@@ -7818,10 +7881,6 @@ public final class AeroServerRuntime {
 			float vx0 = Mth.lerp(tx, v00, v10);
 			float vx1 = Mth.lerp(tx, v01, v11);
 			return Mth.clamp(Mth.lerp(tz, vx0, vx1), 0.0f, 1.0f);
-		}
-
-		private float gridCoordinate(int blockCoordinate) {
-			return (float) (blockCoordinate / (double) packet.getCellSizeBlocks() - packet.getOriginCellX() - 0.5);
 		}
 
 		private float channelAt(int localX, int localZ, int channel) {

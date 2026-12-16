@@ -33,6 +33,9 @@ jobs:
           java-version: 25
           distribution: 'microsoft'
 
+      - name: Check climate, airflow and API contracts
+        run: python3 tools/check-integration-contracts.py
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

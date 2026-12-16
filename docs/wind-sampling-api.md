@@ -39,7 +39,7 @@ reported with provider/column context instead of silently changing the terrain a
 A callback failure can stop the atmosphere coordinator; repair the integration rather than
 relying on a fallback for claimed columns.
 
-## Atmosphere settings
+## Atmosphere settings (0.3.0)
 
 `AeroAtmosphereApi` lets server integrations configure each dimension independently. The API
 module remains Minecraft-free. Without overrides, temperature lapse and the legacy Coriolis
@@ -83,7 +83,7 @@ server thread. Register during initialization, close the handle on unload, and p
 provider state before calling `AeroAtmosphereApi.invalidateAtmosphere()`. Settings are process-wide;
 use the world handle when one process hosts multiple servers with the same dimension ID.
 
-## External wind and the 40 m/s limit
+## External wind and the 40 m/s limit (0.3.0)
 
 L0/L1 weather and gameplay samples now support a **40 m/s vector magnitude**. Diagonal wind
 does not get a larger allowance; mean wind and mean-plus-gust are both bounded. This is an
@@ -118,8 +118,9 @@ target. On unload, close the wind handle and restore `setBackgroundWindDragEnabl
 true)` (or the previous setting). Wind callbacks have the same ownership, wrapping-coordinate,
 thread-safety and lifecycle requirements as Coriolis callbacks.
 
-Coarse wind and map packets use the new range, so clients and servers must run matching updated
-versions. The experimental L2 atlas retains its existing transport units; regular client
+Starting in 0.3.0, coarse wind and map packets encode velocities up to 40 m/s. Update the
+client and server together. A 0.2.3 peer uses the old wire format and receives a version
+mismatch on connection. The experimental L2 atlas retains its existing transport units. Regular client
 sampling uses coarse weather when its wind exceeds that atlas's 5.6 m/s range.
 `DIAGNOSTIC_ALL_SOURCES` can still inspect the original L2 data.
 
@@ -371,7 +372,7 @@ Wind turbines and outdoor machines:
 
 - `AeroWindApi.sampleGameplay(...)`.
 - Prefer `SERVER_COARSE_ONLY` unless local obstruction is explicitly part of the gameplay.
-- The official content addon's Wind Turbine Probe is the minimal reference implementation: sample gameplay wind, derate by shelter/turbulence/confidence, then map output to redstone.
+- In weather mode the official Wind Turbine Probe samples gameplay wind, derates by shelter, turbulence and confidence, and maps output to redstone. Its wind tunnel mode measures a separate server-side estimate of fan-induced centreline velocity. The meter displays both sources separately. The official fan also uses this centreline estimate to move dropped items. At an intersection the server combines all visible jets and applies one impulse per item every two ticks. The weather API continues to report the atmospheric sample.
 
 Building ventilation, ducts, chimneys, fans:
 

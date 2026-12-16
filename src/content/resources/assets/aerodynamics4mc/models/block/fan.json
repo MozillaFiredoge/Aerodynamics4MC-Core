@@ -5,7 +5,7 @@
     "up": "aerodynamics4mc:block/fan_top",
     "north": "aerodynamics4mc:block/fan_front",
     "east": "aerodynamics4mc:block/fan_left",
-    "south": "aerodynamics4mc:block/fan_front",
+    "south": "aerodynamics4mc:block/fan_bottom",
     "west": "aerodynamics4mc:block/fan_right",
     "particle": "aerodynamics4mc:block/fan_bottom"
   },

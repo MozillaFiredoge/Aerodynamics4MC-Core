@@ -1,5 +1,21 @@
 # vNext: Sailing Prototype
 
+## Playable in the 0.3.0 preview
+
+[Watch a run](../examples/windward-cove/preview/sailing.mp4) or [sail the marked channel](../examples/windward-cove/README.md). The player starts at the lighthouse and returns to the west side of the jetty. The large moored ship is scenery. The small craft uses the vanilla hull, seats, buoyancy and collision box. Its mast and sail are visual parts, so a low bridge can intersect them.
+
+The server samples gameplay wind 2.4 blocks above the boat. In light air the L1 gust follows the mean flow across block boundaries and fades with it. The boat follows the horizontal mean direction over 16 seconds, with a maximum turn rate of 1.5° per second while powered. Gusts along that direction affect speed on a two-second timescale. A sustained change over 120° first lets the wind die down. Below 0.1 m/s the boat can acquire a new heading. The helm arrow and course label use this sustained wind relative to the bow. The pennant and trim target use apparent wind, including the boat's motion. The current tack holds through roughly 10° either side of a dead run.
+
+The helm sends a boat ID and requested sail setting on the Content channel. The server checks that the sender controls this boat and accepts only lowered, automatic or 8–82° manual trim. The boat syncs wind and setting to observers. Vanilla vehicle ownership still applies. The local pilot advances the hull once per tick and other clients interpolate it. The cinematic override and client OpenCL have no effect on sailing.
+
+Steering builds angular speed while the pilot holds a key and decays quickly on release. A one-tick tap from rest turns the boat about 0.74°. The pilot computes drive for the upcoming heading, applies the yaw after the hull saves its previous rotation, and rotates the rider once during passenger positioning. This keeps both yaw intervals available for rendering and preserves free look.
+
+The model converts one metre per second of wind to six blocks per second of travel before applying the speed polar, apparent wind and trim losses. This scale is tuned for Minecraft travel. Automatic trim leaves an 8% margin below the available drive. The hard speed limit is 12.5 blocks per second. With 4 m/s steady wind and no paddling, the in-water regression test reaches 0.00 blocks per second into the wind, 11.50 on a beam reach and 9.03 running downwind. The test includes vanilla water drag and omits terrain and waves.
+
+Tap forward to launch or resume automatic trim. Steer left and right. Hold forward to row in a lull. Use Z and X to sheet in or ease. Back lowers the sail and brakes. The server counts forward travel while the sail is up and the wind can supply more than rowing speed. After 20 blocks the helm earns *Catch the Wind*. Lowering the sail, leaving the water or leaving the helm resets the leg.
+
+Run `python3 tools/check-coarse-grid-runtime.py` for the isolated server checks. They cover survival placement, both seats, invalid settings, steering response, gusts across blocks, sustained wind shifts, reversals, trim, points of sail, the speed limit and docking.
+
 ## Position
 
 Sailing is the first gameplay loop where wind naturally matters.

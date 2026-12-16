@@ -21,6 +21,7 @@ abstract class CampfireSmokeParticleMixin {
                 accessor.a4mc$getX(),
                 accessor.a4mc$getY(),
                 accessor.a4mc$getZ(),
+                accessor.a4mc$getAge(),
                 new Vec3(accessor.a4mc$getVelocityX(), accessor.a4mc$getVelocityY(), accessor.a4mc$getVelocityZ())
         );
         accessor.a4mc$setVelocityX(next.x);

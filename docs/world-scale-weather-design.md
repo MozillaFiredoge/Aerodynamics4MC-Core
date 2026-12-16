@@ -290,3 +290,7 @@ When extending this stack:
 - prefer explicit dumpable state over hidden procedural magic
 
 If a new weather feature cannot be observed in dumps, it is not complete enough to trust.
+
+## Open question for a later weather pass
+
+Use a uniform superflat world as a control for background wind. Separate the contribution of prescribed forcing from pressure gradients driven by differential heating. Compare uniform conditions, unequal land and water heating, and explicit external wind providers before changing defaults. Keep this experiment independent of the sailing wind filter.

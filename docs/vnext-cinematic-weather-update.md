@@ -77,12 +77,35 @@ Add only if needed:
 - a small cinematic weather status command,
 - a creative/admin command to trigger storm visual states for recording videos.
 
-Current command surface:
+In a single-player world the following commands control local sound and visuals.
 
-- `/aero cinematic storm [intensity] [duration_seconds]` applies a client-local visual storm override and visual-wind sample override.
-- Omitting `duration_seconds` keeps the override active until `/aero cinematic clear`; passing a positive duration makes it expire.
-- `/aero cinematic clear` removes the override.
-- This command is for recording and tuning; it does not change server weather or trusted gameplay wind.
+- `/aero cinematic wind north 4` previews air moving toward the north at 4 m/s for 60 seconds. Use `south`, `east` or `west` to change direction. Speed ranges from 0 to 40 m/s.
+- `/aero cinematic downpour` starts a 75-second northbound rain band. The single-player host can also run `/aero_downpour` or click the sign in the [Windward Cove preview](../examples/windward-cove/README.md#海湾暴雨). Look south for the leading edge.
+- `/aero cinematic storm [intensity] [duration_seconds]` starts a spatially uniform storm preview with rain. Omit the duration to keep it active until cleared.
+- `/aero cinematic status` shows the preview alongside the measured wind.
+- `/aero cinematic clear` returns to the live field.
+
+Starting any preview replaces the other. Wind API samples, ship motion, probes and server weather remain live.
+
+### Rain over Windward Cove
+
+Minecraft 1.21.1 and 1.21.11 use the same local weather field for nearby precipitation, drifting snow and rain, wet surfaces, and sky shading. The first incoming field fades in over seconds 3–6 after joining, which hides a transient wet field during startup. Outside the packet footprint, or once the packet is stale, the column query falls back to vanilla. The distant mist layer samples up to 110 loaded columns per tick out to 80 blocks. Water impacts reuse the existing surface patches. Both layers pause with active Iris shader packs.
+
+The single-player preview places the starting shoreline at the player's Z coordinate. The leading edge moves north at 3.5 blocks per second. Gusts and darkening precede the rain. The starting point gets wet around second 13, reaches full intensity around second 22 and dries around second 63. Two distant rolls accompany this preview only. The roof layer responds to live rain as well, fading with distance to the overhead surface. Both use the Weather volume slider. The original sounds can be regenerated with `python3 tools/generate-rain-audio.py` using NumPy and ffmpeg.
+
+The rendering hooks leave level rain and thunder values untouched. These cues do not change a boat's velocity, add lightning entities or predict the server's next simulation step.
+
+### Wind presence preview
+
+The [Windward Cove walkthrough](../examples/windward-cove/README.md) includes a stereo recording of the shutter test. A listener samples the latest two overlapping L1 grids at the same world position and interpolates their effective velocity and gust. Local L2 can still supply detail. A rising gust drives both rustling and the wind accent.
+
+Five short upwind rays use collision shapes around the listener. Nearby particles share a bounded cache of their own rays. This lets a shutter quiet the room while smoke outside keeps moving. Rain and the shader bridge use the outdoor field. This approximation changes client effects only. It does not solve pressure or flow through buildings.
+
+### Wind in motion preview
+
+The [Windward Cove film](../examples/windward-cove/preview/wind-motion.mp4) shows how the same gust reaches a pennant, the water, campfire smoke and foliage. A plain standing banner on a fence becomes a pennant. Stacking up to three fences increases the cloth length. Wall banners and patterned banners keep their original appearance.
+
+The client adds moving blades, canopy fringes and ripples over exposed still water. It checks 120 nearby columns per game tick and keeps at most 144 grass patches, 112 leaf patches and 176 ripple patches. These details leave chunk meshes, collision and fluid behavior intact. An active Iris shader pack disables these three layers to avoid duplicate motion. Smoke and pennants still sample local wind.
 
 ## Technical Policy
 

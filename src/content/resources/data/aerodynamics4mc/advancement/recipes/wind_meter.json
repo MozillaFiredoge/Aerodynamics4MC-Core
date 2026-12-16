@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_compass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:compass" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:wind_meter" }
+    }
+  },
+  "requirements": [["has_compass", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:wind_meter"] }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" T ", "CCC"],
+  "key": {
+    "T": "minecraft:redstone_torch",
+    "C": "minecraft:copper_ingot"
+  },
+  "result": { "id": "aerodynamics4mc:wind_turbine_probe", "count": 1 }
+}

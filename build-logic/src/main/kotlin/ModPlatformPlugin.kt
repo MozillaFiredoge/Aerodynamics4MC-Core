@@ -11,7 +11,6 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
-import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Property
@@ -107,7 +106,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		configureIdea()
 		configureProcessResources(ctx)
 		configureJava(ctx)
-		configureNativeResources(ctx)
+		configureNativeResources()
 		configureBundledSourceSets(ctx)
 		registerClientIsolationCheck()
 		registerBuildAndCollectTask(ctx)
@@ -133,6 +132,8 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val sourceSets = java.sourceSets
 		val mainSourceSet = sourceSets.named(SourceSet.MAIN_SOURCE_SET_NAME).get()
 		val contentSourceSet = configureFeatureSourceSet("content", mainSourceSet)
+		val recipeFormat = if (ctx.stonecutter.eval(ctx.currentMcVersion, ">=1.21.2")) "item-ids" else "item-objects"
+		contentSourceSet.resources.srcDir(rootProject.file("src/content/recipes/$recipeFormat"))
 		val clientSourceSet = configureFeatureSourceSet("client", mainSourceSet)
 		bundleSourceSetIntoMainJar(clientSourceSet, mainSourceSet)
 		val contentClientSourceSet = configureFeatureSourceSet("contentClient", mainSourceSet, contentSourceSet, clientSourceSet)
@@ -423,7 +424,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		}
 	}
 
-	private fun Project.configureNativeResources(ctx: Context) {
+	private fun Project.configureNativeResources() {
 		val generatedNativeResourcesDir = layout.buildDirectory.dir("generated/native-resources")
 
 		val prepareNativeResources = tasks.register("prepareNativeResources") {
@@ -476,19 +477,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 
 		tasks.named<ProcessResources>("processResources") {
 			dependsOn(prepareNativeResources)
-			from(generatedNativeResourcesDir) { into("") }
-		}
-
-		tasks.withType<Jar>().configureEach {
-			if (name == "jar" || name == ctx.loader.jarTask) {
-				dependsOn(prepareNativeResources)
-
-				duplicatesStrategy = DuplicatesStrategy.INCLUDE
-
-				from(generatedNativeResourcesDir) {
-					into("")
-				}
-			}
+			from(generatedNativeResourcesDir)
 		}
 	}
 

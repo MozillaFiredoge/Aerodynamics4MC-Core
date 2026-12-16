@@ -9,12 +9,22 @@ import com.google.common.io.ByteStreams;
 import io.netty.buffer.ByteBuf;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import java.util.Collection;
 
 public record FabricCustomPayload(IPacket packet) implements CustomPacketPayload {
-	public static final Type<FabricCustomPayload> CUSTOM_PAYLOAD_ID = new Type<>(Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel"));
+	public static final Type<FabricCustomPayload> CUSTOM_PAYLOAD_ID = new Type<>(Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel_v3"));
+	private static final Identifier LEGACY_CHANNEL = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel");
+	private static final Identifier WEATHER_PREVIEW_CHANNEL = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel_v2");
+	public static final Component VERSION_MISMATCH = Component.literal(
+			"Aerodynamics4MC 0.3.0 requires matching client and server versions. Update Core and any installed Content addon on both.");
+
+	public static boolean hasIncompatibleChannel(Collection<Identifier> channels) {
+		return channels.contains(LEGACY_CHANNEL) || channels.contains(WEATHER_PREVIEW_CHANNEL);
+	}
 
 	public static final StreamCodec<RegistryFriendlyByteBuf, FabricCustomPayload> CODEC = StreamCodec.composite(
 			new StreamCodec<ByteBuf, IPacket>() {

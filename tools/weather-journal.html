@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>迎风湾 · 航海气象日志</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f3ed;color:#14343b;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}
+main{max-width:1030px;margin:auto;padding:35px 30px}
+h1{margin:6px 0;font-size:clamp(26px,4.2vw,40px);letter-spacing:.01em}
+p{margin:6px 0 17px}
+header{font-weight:700;color:#227669;letter-spacing:.1em;font-size:13px}
+section{padding:22px 28px;background:white;border:1px solid #d9e6e0;border-radius:16px}
+nav,.row,.stats{display:flex;align-items:center;justify-content:space-between;gap:10px}
+nav{flex-wrap:wrap;margin:13px 0}
+button{font:inherit;cursor:pointer;color:#23484b;border:1px solid #cdded6;background:#fff;border-radius:7px;padding:6px 12px}
+button[aria-pressed=true]{background:#145b56;color:white;border-color:#145b56}
+#days{display:grid;grid-template-columns:repeat(auto-fit,minmax(28px,1fr));gap:4px}
+#days button{padding:5px 0;font-weight:600;font-size:14px}
+#days i{margin:3px 3px 1px;display:block;height:4px;border-radius:4px;background:linear-gradient(90deg,#47b7e8 var(--wet),#95a8ad44 var(--wet))}
+#days [aria-pressed=true] i{background:linear-gradient(90deg,#9bdbff var(--wet),#ffffff45 var(--wet))}
+strong{display:block;font-size:clamp(18px,3vw,28px);font-variant-numeric:tabular-nums}
+small,footer,p{font-size:14px;color:#4d686b}
+.stats{padding-bottom:14px;border-bottom:1px solid #d6e6df}
+.row{margin-top:10px;font-weight:650;font-variant-numeric:tabular-nums}
+.row small{font-weight:400}
+.row b{white-space:nowrap}
+svg{display:block;width:100%;height:78px;margin-top:3px}
+#charts{touch-action:pan-y;cursor:crosshair}
+#axis{display:flex;justify-content:space-between;font-size:12px;color:#617776}
+input{width:100%;accent-color:#22665f;margin:8px 0}
+#tip{min-height:2.2em;padding:8px 12px;background:#f0f7f5;border-radius:8px;color:#14574e}
+footer{margin:18px 4px}
+footer p{margin:5px 0}
+@media(max-width:620px){
+ main{padding:20px 13px}
+ section{padding:14px 11px}
+ .row,.stats{gap:6px;font-size:13px}
+ .row small{display:none}
+ small{font-size:12px}
+ #days{grid-template-columns:repeat(10,1fr);gap:3px}
+ #days button{font-size:12px}
+ .stats{align-items:end}
+ .row b{font-size:13px}
+ #tip{font-size:13px}
+}
+</style>
+<main>
+<header>迎风湾　 /　 航海气象日志</header>
+<h1>哪天的风适合返航？</h1>
+<p id="intro"></p>
+<div id="days" aria-label="逐日采样"></div>
+<nav>
+  <div><button data-route="toPier">灯塔 → 栈桥</button> <button data-route="toBeacon">栈桥 → 灯塔</button></div>
+  <small>蓝条表示当天雨强超过 0.1 mm/h 的时段占比</small>
+</nav>
+<section>
+  <div class="stats">
+    <div><small>帆比桨快的采样</small><strong id="count"></strong></div>
+    <div><small>其中遇雨的采样</small><strong id="overlap"></strong></div>
+    <div><small>最长连续优势</small><strong id="duration"></strong></div>
+  </div>
+  <div class="row"><span id="at"></span><small>拖动查看每次采样　灰底为夜间　虚线为对照值</small></div>
+  <div id="charts"></div>
+  <div id="axis"><span>日出</span><span>正午</span><span>日落</span><span>午夜</span><span>日出</span></div>
+  <input type="range" id="scrub" min="0" value="100" aria-label="当日时间">
+  <div id="tip"></div>
+</section>
+<footer>
+  <p id="ledger"></p>
+  <p>固定在栈桥西侧的 64 × 64 格气象网格，坐标 X −4、Z 32。每 64 游戏刻记录一次，按 20 刻每秒换算。每日末保存、读回并核对两个网格，出现降雨时额外验证一次。</p>
+  <p>帆力取原灯塔短航线的航向，按静止起步、自动调帆求瞬时目标速度。划桨参考值为 2.3 格/秒。实际航速还受转向、惯性和视风影响。这里没有模拟整条黄旗邮路的航行。</p>
+</footer>
+</main>
+<script>
+const rows=__DATA__;
+const el=id=>document.getElementById(id);
+const days=Array.from({length:rows.at(-1).day},(_,i)=>rows.filter(r=>r.day===i+1));
+const wet=r=>r.rain>0.1;
+const first=days.findIndex(day=>day.some(wet));
+let current=Math.max(0,first),route='toPier',data;
+const lines=[['wind','水平风速','m/s',1,'#00877b'],['sail','帆力目标速度','格/秒',2.3,'#b7622c'],['rain','落地雨强','mm/h',0.1,'#3475b6']];
+const caps=lines.map(([key,,,cut])=>Math.max(cut,...rows.map(r=>key==='wind'?Math.hypot(r.east,r.south):key==='sail'?Math.max(r.toPier,r.toBeacon):r.rain))*1.08);
+const time=seconds=>Math.floor(seconds/60)+'分'+String(seconds%60).padStart(2,'0')+'秒';
+el('intro').textContent='NeoForge 1.21.1 隔离服务器 · 从静风开始的 '+days.length+' 个昼夜，共 '+rows.length+' 次采样。点选日期和航向，比较出发时机。';
+el('ledger').textContent='局地输运 CFL 最大值 '+Math.max(...rows.map(r=>r.cfl)).toFixed(3)
+    +'，水量收支最大残差 '+Math.max(...rows.map(r=>r.budget)).toExponential(2)+' mm'
+    +'，单次热量收支最大残差 '+Math.max(...rows.map(r=>Math.abs(r.heatErrorJ))).toExponential(2)+' J/m²。各日图表使用相同纵轴。';
+days.forEach((day,i)=>{
+    const b=document.createElement('button'),pct=100*day.filter(wet).length/day.length;
+    b.innerHTML=(i+1)+'<i></i>';
+    b.title='第 '+(i+1)+' 天，遇雨采样 '+pct.toFixed(1)+'%';
+    b.setAttribute('aria-label',b.title);
+    b.style.setProperty('--wet',pct+'%');
+    b.onclick=()=>{current=i;select()};
+    el('days').append(b);
+});
+function select(){
+    document.querySelectorAll('#days button').forEach((b,i)=>b.setAttribute('aria-pressed',i===current));
+    document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.route===route));
+    data=days[current].map(r=>({...r,wind:Math.hypot(r.east,r.south),sail:r[route]}));
+    el('scrub').max=data.length-1;
+    const fast=data.filter(r=>r.sail>2.3);
+    let best=0,n=0;
+    for(const r of data){n=r.sail>2.3?n+1:0;best=Math.max(n,best)}
+    el('count').textContent=fast.length+' / '+data.length;
+    el('overlap').textContent=fast.length?fast.filter(wet).length+' / '+fast.length:'—';
+    el('duration').textContent=time(Math.round(1200*best/data.length));
+    el('charts').innerHTML=lines.map(([key,name,unit,cut,color],j)=>{
+        const y=v=>(78-76*v/caps[j]).toFixed(2);
+        const path=data.map((r,i)=>i+','+y(r[key])).join(' ');
+        return `<div class="row"><span>${name}　<small>参考线 ${cut} ${unit}</small></span><b id="${key}"></b></div>
+        <svg viewBox="0 0 ${data.length} 80" preserveAspectRatio="none" aria-label="${name}">
+        <rect width="100%" height="100%" fill="#f6f9f8"/><rect x="50%" width="50%" height="100%" fill="#e6edf0"/>
+        <polygon fill="${color}" opacity=".16" points="0,78 ${path} ${data.length-1},78"/>
+        <polyline points="${path}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        <path d="M0 ${y(cut)}h${data.length}" stroke="${color}" stroke-dasharray="3 3" opacity=".65"/>
+        <path class="cursor" d="M0 0V80" stroke="#20393b" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>`;
+    }).join('');
+    update();
+}
+function update(){
+    const i=Number(el('scrub').value),r=data[i];
+    el('at').textContent='第 '+r.day+' 天 · 日出后 '+time(Math.round(r.tick%24000/20));
+    const direction=['北','东北','东','东南','南','西南','西','西北'][(8+Math.round(Math.atan2(r.east,-r.south)*4/Math.PI))%8];
+    for(const [key,,unit] of lines)el(key).textContent=r[key].toFixed(2)+' '+unit+(key==='wind'?(r.wind<.05?' · 静风':' · 向'+direction):'');
+    document.querySelectorAll('.cursor').forEach(node=>node.setAttribute('transform','translate('+i+' 0)'));
+    el('tip').textContent='地表 '+(r.ground-273.15).toFixed(1)+' °C，气温 '+(r.air-273.15).toFixed(1)+' °C，温差 '+(r.deltaK>=0?'+':'')+r.deltaK.toFixed(2)+' K，云水 '+r.cloud.toFixed(3)+' mm。'+(r.sail>2.3?'沿当前航向，帆力目标速度超过划桨。':r.beam>2.3?'直航优势较小，横风时目标速度可达 '+r.beam.toFixed(2)+' 格/秒。':'此刻可以划桨。');
+}
+document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{route=b.dataset.route;select()});
+el('scrub').oninput=update;
+el('charts').onpointerdown=el('charts').onpointermove=e=>{
+    const b=el('charts').getBoundingClientRect();
+    el('scrub').value=Math.round((e.clientX-b.x)/b.width*data.length);
+    update();
+};
+select();
+document.body.dataset.ready='yes';
+</script>
+</html>

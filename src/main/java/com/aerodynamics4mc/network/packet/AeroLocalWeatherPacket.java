@@ -28,6 +28,14 @@ public class AeroLocalWeatherPacket implements IPacket {
 	private long serverTick;
 	private short[] packedWeather;
 
+	public double gridX(int blockX) {
+		return blockX / (double) cellSizeBlocks - originCellX - 0.5;
+	}
+
+	public double gridZ(int blockZ) {
+		return blockZ / (double) cellSizeBlocks - originCellZ - 0.5;
+	}
+
 	@Override
 	public void read(PacketDataSerializer serializer) throws PacketSerializationException {
 		dimensionType = MinecraftSerializer.readIdentifier(serializer);

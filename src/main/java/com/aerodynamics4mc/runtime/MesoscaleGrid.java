@@ -10,6 +10,9 @@ import net.minecraft.util.Mth;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import com.aerodynamics4mc.runtime.ThermalDomain.Regional;
 
 final class MesoscaleGrid implements AutoCloseable {
     private static final float SURFACE_RELAXATION_PER_SECOND = 1.0f / 600.0f;
@@ -98,6 +101,7 @@ final class MesoscaleGrid implements AutoCloseable {
     private int centerCellZ;
     private int wrapPeriodCells;
     private volatile Snapshot publishedSnapshot;
+    private ThermalDomain.Frame thermal;
     private int activeLayers = 1;
     private int verticalBaseY = 0;
     private long lastTickProcessed = Long.MIN_VALUE;
@@ -134,6 +138,13 @@ final class MesoscaleGrid implements AutoCloseable {
         SeedTerrainProvider provider,
         BackgroundMetGrid background
     ) {
+        if (thermal != null) {
+            clearRegions();
+            thermal = null;
+            cells.clear();
+            lastTickProcessed = Long.MIN_VALUE;
+            forcingReady = false;
+        }
         long nextAtmosphereRevision = AeroAtmosphereApi.atmosphereRevision();
         boolean atmosphereChanged = atmosphereRevision != nextAtmosphereRevision;
         atmosphereRevision = nextAtmosphereRevision;
@@ -204,8 +215,129 @@ final class MesoscaleGrid implements AutoCloseable {
         }
     }
 
+    /**
+     * The two-slab model already advanced momentum and water on its own clock.
+     * Publish its vertical profile as the L1 solution, never as an additional
+     * forcing for the classic solver. L2 continues to consume the usual fields.
+     */
+    synchronized void refreshThermal(ServerLevel world, ThermalDomain.Frame frame) {
+        if (frame.width() != radiusCells*2+1 || frame.spacing() != cellSizeBlocks)
+            throw new IllegalArgumentException("L1 thermal layout");
+        if (thermal == null) {
+            releaseNativeContext();
+            cells.clear();
+            nestedFeedbackDiagnostics = NestedFeedbackDiagnostics.EMPTY;
+            forcingReady = false;
+            accumulatedStepSeconds = 0;
+        }
+        thermal = frame;
+        centerCellX = frame.centerX();
+        centerCellZ = frame.centerZ();
+        wrapPeriodCells = frame.period();
+        lastTickProcessed = lastForcingRefreshTick = frame.tick();
+        activeLayers = computeActiveLayers();
+        altitudeLapseRate = AtmosphereInputs.altitudeLapseRate(world.dimension());
+        verticalBaseY = world.getSeaLevel();
+        for (var c : frame.columns()) {
+            verticalBaseY = Math.min(verticalBaseY,Mth.floor(c.terrain().terrainHeightBlocks()));
+        }
+        verticalBaseY = Math.max(world.getMinY(),verticalBaseY);
+        cells.keySet().removeIf(k -> Math.abs(unpackX(k)-centerCellX)>radiusCells
+                || Math.abs(unpackZ(k)-centerCellZ)>radiusCells);
+        int width = frame.width();
+        ensureNativeBuffers(width*width*activeLayers);
+        java.util.Arrays.fill(forcingBuffer,0);
+        for (int i = 0; i<frame.columns().length; ++i) {
+            var c = frame.columns()[i];
+            int x = centerCellX-radiusCells+i/width, z = centerCellZ-radiusCells+i%width;
+            var cell = cells.computeIfAbsent(pack(x,z), ignored -> new CellColumnState(activeLayers));
+            cell.terrainHeightBlocks = c.terrain().terrainHeightBlocks();
+            cell.biomeTemperature = c.terrain().biomeTemperature();
+            cell.surfaceClass = c.terrain().surfaceClass();
+            cell.roughnessLengthMeters = c.terrain().roughnessLengthMeters();
+            float depth = Math.max(layerHeightBlocks,activeLayers*layerHeightBlocks);
+            for (int layer=0; layer<activeLayers; ++layer) {
+                float above = layerCenterBlockY(layer)-cell.terrainHeightBlocks;
+                boolean solid = above <= 0;
+                float fraction = Mth.clamp(above/depth,0,1);
+                // Smoothly map the overturning mode to the game's shorter vertical domain.
+                float blend = Mth.clamp((fraction-0.32f)/0.36f,0,1);
+                float profile = c.external() ? 1 : 1-2*blend;
+                // Continue the horizontal boundary value down to the actual local surface.
+                // A 64 m mean elevation cannot distinguish a river from a cliff next to it.
+                // Keep the solver mask and zero normal flux. Blocks shelter gameplay samples.
+                cell.windX[layer] = c.east()*profile;
+                cell.windZ[layer] = c.south()*profile;
+                cell.windY[layer] = solid ? 0 : (float)(c.up()*(depth/(2*MoistAtmosphere.H))*Math.sin(Math.PI*fraction));
+                limitWind(cell,layer);
+                cell.surfaceWindX[layer] = c.east();
+                cell.surfaceWindZ[layer] = c.south();
+                cell.geostrophicWindX[layer] = c.external() ? c.east() : -c.east();
+                cell.geostrophicWindZ[layer] = c.external() ? c.south() : -c.south();
+                cell.windShearXPerBlock[layer] = layer == 0 ? 0 : (cell.windX[layer]-cell.windX[layer-1])/layerHeightBlocks;
+                cell.windShearZPerBlock[layer] = layer == 0 ? 0 : (cell.windZ[layer]-cell.windZ[layer-1])/layerHeightBlocks;
+                cell.ambientAirTemperatureKelvin[layer] = c.airK()-Math.max(0,above)*altitudeLapseRate;
+                cell.deepGroundTemperatureKelvin[layer] = c.airK()+1.5f;
+                cell.surfaceTemperatureKelvin[layer] = c.surfaceK();
+                cell.humidity[layer] = c.humidity();
+                cell.ablHeightBlocks[layer] = depth/2;
+                cell.ablHeightAglBlocks[layer] = Math.max(0,above);
+                cell.ablProfileBlend[layer] = blend;
+                cell.ablStability[layer] = Mth.clamp((c.airK()-c.surfaceK())/8,-1,1);
+                cell.ablMixingStrength[layer] = Mth.clamp(Math.abs(cell.windY[layer]),0,1);
+                int base = forcingIndex(x,layer,z,width)*NATIVE_FORCING_CHANNELS;
+                forcingBuffer[base+CH_TERRAIN_HEIGHT] = cell.terrainHeightBlocks;
+                forcingBuffer[base+CH_AMBIENT_TARGET] = cell.ambientAirTemperatureKelvin[layer];
+                forcingBuffer[base+CH_SURFACE_TARGET] = c.surfaceK();
+                forcingBuffer[base+CH_BACKGROUND_WIND_X] = cell.windX[layer];
+                forcingBuffer[base+CH_BACKGROUND_WIND_Z] = cell.windZ[layer];
+                forcingBuffer[base+CH_HUMIDITY] = c.humidity();
+                forcingBuffer[base+CH_SOLID_MASK] = solid ? 1 : 0;
+            }
+        }
+        publishReadState(true);
+    }
+
+    private record PublishedArea(ReadState state, Snapshot snapshot) {}
+    private volatile List<Regional<PublishedArea>> regions = List.of();
+    private MesoscaleGrid regionWriter;
+
+    synchronized void refreshRegions(ServerLevel world, List<ThermalDomain.Frame> frames) {
+        refreshThermal(world,frames.getFirst());
+        if (frames.size()==1) {
+            clearRegions();
+            return;
+        }
+        var views = new ArrayList<Regional<PublishedArea>>();
+        views.add(new Regional<>(frames.getFirst(),new PublishedArea(readState,publishedSnapshot)));
+        // The writer reuses scratch buffers. Its published arrays are immutable.
+        if (regionWriter==null) regionWriter = new MesoscaleGrid(cellSizeBlocks,radiusCells,
+                layerHeightBlocks,maxLayers,stepSeconds,forcingRebuildTicks);
+        for (int i=1;i<frames.size();i++) {
+            regionWriter.refreshThermal(world,frames.get(i));
+            views.add(new Regional<>(frames.get(i),new PublishedArea(regionWriter.readState,regionWriter.publishedSnapshot)));
+        }
+        regions = List.copyOf(views);
+    }
+
+    private void clearRegions() {
+        regions = List.of();
+        if (regionWriter!=null) regionWriter.close();
+        regionWriter = null;
+    }
+
+    private ReadState stateAt(BlockPos pos) {
+        var area = Regional.nearest(regions,pos,null);
+        return area==null ? readState : area.state;
+    }
+
+    Snapshot snapshotAt(BlockPos pos) {
+        var area = Regional.nearest(regions,pos,null);
+        return area==null ? publishedSnapshot : area.snapshot;
+    }
+
     Sample sample(BlockPos pos) {
-        return readState.sample(pos);
+        return stateAt(pos).sample(pos);
     }
 
     boolean seedL2Window(
@@ -219,7 +351,7 @@ final class MesoscaleGrid implements AutoCloseable {
         float[] outAirTemperature,
         float[] outSurfaceTemperature
     ) {
-        ReadState state = readState;
+        ReadState state = regions.isEmpty() ? readState : stateAt(origin.offset(sizeX/2,0,sizeZ/2));
         if (state.empty()
             || sizeX <= 0
             || sizeY <= 0
@@ -704,12 +836,15 @@ final class MesoscaleGrid implements AutoCloseable {
             lowLevelShear,
             moistureConvergence,
             liftProxy,
-            nestedFeedbackDiagnostics
+            nestedFeedbackDiagnostics,
+            thermal
         );
     }
 
     @Override
     public synchronized void close() {
+        clearRegions();
+        thermal = null;
         releaseNativeContext();
         cells.clear();
         forcingBuffer = new float[0];
@@ -742,7 +877,7 @@ final class MesoscaleGrid implements AutoCloseable {
     }
 
     synchronized void applyPendingNestedFeedback(Iterable<NestedFeedbackBin> feedbackBins) {
-        if (feedbackBins == null || activeLayers <= 0 || forcingBuffer.length == 0) {
+        if (thermal != null || feedbackBins == null || activeLayers <= 0 || forcingBuffer.length == 0) {
             return;
         }
         Map<NestedFeedbackKey, NestedFeedbackAccumulator> aggregates = new HashMap<>();
@@ -1798,7 +1933,8 @@ final class MesoscaleGrid implements AutoCloseable {
             ablHeightAglBlocks,
             ablStability,
             ablMixingStrength,
-            ablProfileBlend
+            ablProfileBlend,
+            thermal
         );
         if (publishSnapshot) {
             publishedSnapshot = buildSnapshot();
@@ -1848,7 +1984,7 @@ final class MesoscaleGrid implements AutoCloseable {
         return cells.get(pack(clampedX, clampedZ));
     }
 
-    private float bilerp(float v00, float v10, float v01, float v11, float tx, float tz) {
+    private static float bilerp(float v00, float v10, float v01, float v11, float tx, float tz) {
         float vx0 = Mth.lerp(tx, v00, v10);
         float vx1 = Mth.lerp(tx, v01, v11);
         return Mth.lerp(tz, vx0, vx1);
@@ -2354,7 +2490,8 @@ final class MesoscaleGrid implements AutoCloseable {
         float[] ablHeightAglBlocks,
         float[] ablStability,
         float[] ablMixingStrength,
-        float[] ablProfileBlend
+        float[] ablProfileBlend,
+        ThermalDomain.Frame thermal
     ) {
         private static final ReadState EMPTY = new ReadState(
             0,
@@ -2385,7 +2522,8 @@ final class MesoscaleGrid implements AutoCloseable {
             new float[0],
             new float[0],
             new float[0],
-            new float[0]
+            new float[0],
+            null
         );
 
         private boolean empty() {
@@ -2411,6 +2549,28 @@ final class MesoscaleGrid implements AutoCloseable {
                 ? 0
                 : Mth.clamp(Mth.floor((pos.getY() - verticalBaseY) / (float) layerHeightBlocks), 0, activeLayers - 1);
             int state = stateIndex(column, layer);
+            float u = windX[state], w = windY[state], v = windZ[state];
+            if (thermal != null) {
+                // Same cell-centred reconstruction as seedL2Window. Take the fraction
+                // from the original block, even across a negative or wrapped seam.
+                float tx = (Math.floorMod(pos.getX(),cellSizeBlocks)+0.5f)/cellSizeBlocks-0.5f;
+                float tz = (Math.floorMod(pos.getZ(),cellSizeBlocks)+0.5f)/cellSizeBlocks-0.5f;
+                float ly = (pos.getY()+0.5f-verticalBaseY)/layerHeightBlocks-0.5f;
+                if (tx < 0) { cellX--; tx++; }
+                if (tz < 0) { cellZ--; tz++; }
+                int lo = Mth.floor(ly);
+                float ty = ly-lo;
+                int a = columnIndexAtClamped(cellX,cellZ);
+                int b = columnIndexAtClamped(cellX+1,cellZ);
+                int c = columnIndexAtClamped(cellX,cellZ+1);
+                int d = columnIndexAtClamped(cellX+1,cellZ+1);
+                if (a>=0 && b>=0 && c>=0 && d>=0) {
+                    int y0 = Mth.clamp(lo,0,activeLayers-1), y1 = Mth.clamp(lo+1,0,activeLayers-1);
+                    u = interpolate(windX,a,b,c,d,y0,y1,tx,ty,tz);
+                    w = interpolate(windY,a,b,c,d,y0,y1,tx,ty,tz);
+                    v = interpolate(windZ,a,b,c,d,y0,y1,tx,ty,tz);
+                }
+            }
             return new Sample(
                 terrainHeightBlocks[column],
                 biomeTemperature[column],
@@ -2418,9 +2578,7 @@ final class MesoscaleGrid implements AutoCloseable {
                 deepGroundTemperatureKelvin[state],
                 surfaceTemperatureKelvin[state],
                 roughnessLengthMeters[column],
-                windX[state],
-                windY[state],
-                windZ[state],
+                u, w, v,
                 humidity[state],
                 windShearXPerBlock[state],
                 windShearZPerBlock[state],
@@ -2429,8 +2587,18 @@ final class MesoscaleGrid implements AutoCloseable {
                 ablStability[state],
                 ablMixingStrength[state],
                 ablProfileBlend[state],
-                surfaceClass[column]
+                surfaceClass[column],
+                thermal == null ? null : thermal.columns()[column]
             );
+        }
+
+        private float interpolate(float[] field, int a, int b, int c, int d,
+                                  int low, int high, float tx, float ty, float tz) {
+            float lower = bilerp(field[stateIndex(a,low)],field[stateIndex(b,low)],
+                    field[stateIndex(c,low)],field[stateIndex(d,low)],tx,tz);
+            if (low == high) return lower;
+            return Mth.lerp(ty,lower,bilerp(field[stateIndex(a,high)],field[stateIndex(b,high)],
+                    field[stateIndex(c,high)],field[stateIndex(d,high)],tx,tz));
         }
 
         private int columnIndexAtClamped(int cellX, int cellZ) {
@@ -2493,7 +2661,8 @@ final class MesoscaleGrid implements AutoCloseable {
         float ablStability,
         float ablMixingStrength,
         float ablProfileBlend,
-        byte surfaceClass
+        byte surfaceClass,
+        ThermalDomain.Column thermal
     ) {
     }
 
@@ -2555,7 +2724,8 @@ final class MesoscaleGrid implements AutoCloseable {
         float[] lowLevelShear,
         float[] moistureConvergence,
         float[] liftProxy,
-        NestedFeedbackDiagnostics nestedFeedbackDiagnostics
+        NestedFeedbackDiagnostics nestedFeedbackDiagnostics,
+        ThermalDomain.Frame thermal
     ) {
         /** Index into state arrays; terrain height/surface class use X/Z column indices instead. */
         public int index(int localX, int layer, int localZ) {

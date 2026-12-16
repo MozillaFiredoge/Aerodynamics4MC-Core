@@ -1,4 +1,10 @@
 {
+  "rain_on_roof": {
+    "sounds": ["aerodynamics4mc:weather/roof"]
+  },
+  "distant_roll": {
+    "sounds": ["aerodynamics4mc:weather/distant_roll"]
+  },
   "wind_breeze_loop": {
     "sounds": [
       {

@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class WeatherAtmosphereRuntimeTest {
     public static void run(ServerLevel world) throws Exception {
         checkSnapshotConsumers();
+        checkWorldRain(world);
         var id = world.dimension().location();
         A4mcId dimension = A4mcId.of(id.getNamespace(), id.getPath());
         float originalRate = AeroAtmosphereApi.altitudeLapseRate(dimension);
@@ -88,12 +89,44 @@ public final class WeatherAtmosphereRuntimeTest {
                 case "gridWidth" -> args[i] = width;
                 case "activeLayers" -> args[i] = layers;
                 case "radiusCells" -> args[i] = width / 2;
+                case "centerCellX" -> args[i] = 6;
+                case "centerCellZ" -> args[i] = -3;
             }
         }
         var constructor = MesoscaleGrid.Snapshot.class.getDeclaredConstructor(types);
         constructor.setAccessible(true);
         emptyGrid.close();
         return constructor.newInstance(args);
+    }
+
+    private static void checkWorldRain(ServerLevel world) throws Exception {
+        var runtime = AeroServerRuntime.getInstance();
+        var snapshot = fixture(5, 8);
+        Arrays.fill(snapshot.ambientAirTemperatureKelvin(), 290f);
+        for (int layer = 0; layer < snapshot.activeLayers(); layer++) {
+            snapshot.humidity()[snapshot.index(2, layer, 2)] = 1f;
+        }
+        int cell = snapshot.cellSizeBlocks();
+        var wet = new BlockPos(snapshot.centerCellX() * cell + cell / 2, 90, snapshot.centerCellZ() * cell + cell / 2);
+        var dry = wet.east(cell);
+        var outside = wet.east(4 * cell);
+        var publish = AeroServerRuntime.class.getDeclaredMethod("localWeatherPayload", ServerLevel.class, MesoscaleGrid.Snapshot.class);
+        publish.setAccessible(true);
+        var previousStates = new HashMap<>(runtime.localWeatherServerStates);
+        float previousRain = world.getRainLevel(1);
+        try {
+            publish.invoke(runtime, world, snapshot);
+            world.setRainLevel(0);
+            check(world.isRainingAt(wet), "A wet cell on an offset weather grid must override clear global weather");
+            world.setRainLevel(1);
+            check(!world.isRainingAt(dry), "The neighbouring dry cell must override global rain");
+            check(world.isRainingAt(outside), "Outside the grid vanilla rain must still apply");
+        } finally {
+            world.setRainLevel(previousRain);
+            runtime.localWeatherServerStates.clear();
+            runtime.localWeatherServerStates.putAll(previousStates);
+        }
+        System.out.println("COARSE_GRID_WORLD_RAIN_PASS: offset X/Z origins, local wet/dry cells and vanilla fallback");
     }
 
     private static void checkLapseRate(ServerLevel world, A4mcId dimension) throws Exception {

@@ -12,6 +12,9 @@ import net.minecraft.world.level.Level;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.List;
+import java.util.ArrayList;
+import com.aerodynamics4mc.runtime.ThermalDomain.Regional;
 
 final class BackgroundMetGrid {
     private static final float BASE_AIR_TEMPERATURE_K = 288.15f;
@@ -50,6 +53,7 @@ final class BackgroundMetGrid {
     private final int radiusCells;
     private final int updateIntervalTicks;
     private final Map<Long, CellState> cells = new HashMap<>();
+    private boolean thermal;
     private volatile ReadState readState = ReadState.EMPTY;
     private ServerLevel currentWorld;
     private SeedTerrainProvider currentProvider;
@@ -75,6 +79,60 @@ final class BackgroundMetGrid {
         this.updateIntervalTicks = Math.max(1, updateIntervalTicks);
     }
 
+    private volatile List<Regional<ReadState>> regions = List.of();
+    private BackgroundMetGrid regionWriter;
+
+    synchronized void refreshRegions(List<ThermalDomain.Frame> frames) {
+        refreshThermal(frames.getFirst());
+        if (frames.size()==1) {
+            regions = List.of();
+            regionWriter = null;
+            return;
+        }
+        var views = new ArrayList<Regional<ReadState>>();
+        views.add(new Regional<>(frames.getFirst(),readState));
+        if (regionWriter==null) regionWriter = new BackgroundMetGrid(cellSizeBlocks,radiusCells,updateIntervalTicks);
+        for (int i=1;i<frames.size();i++) {
+            regionWriter.refreshThermal(frames.get(i));
+            views.add(new Regional<>(frames.get(i),regionWriter.readState));
+        }
+        regions = List.copyOf(views);
+    }
+
+    /** Publish a completed thermal solution through the same read-only L0 API. */
+    synchronized void refreshThermal(ThermalDomain.Frame frame) {
+        if (frame.width() != 2*radiusCells+1 || frame.spacing() != cellSizeBlocks)
+            throw new IllegalArgumentException("L0 thermal layout");
+        currentDriver = null;
+        thermal = true;
+        currentRefreshTick = lastRefreshTick = frame.tick();
+        centerCellX = frame.centerX();
+        centerCellZ = frame.centerZ();
+        wrapPeriodCells = frame.period();
+        cells.clear();
+        for (int i=0; i<frame.columns().length; ++i) {
+            var c = frame.columns()[i];
+            var cell = new CellState();
+            cell.terrainHeightBlocks = c.terrain().terrainHeightBlocks();
+            cell.biomeTemperature = c.terrain().biomeTemperature();
+            cell.surfaceClass = c.terrain().surfaceClass();
+            cell.roughnessLengthMeters = c.terrain().roughnessLengthMeters();
+            cell.ambientAirTemperatureKelvin = c.airK();
+            cell.deepGroundTemperatureKelvin = c.airK()+DEEP_GROUND_OFFSET_K;
+            cell.surfaceTemperatureKelvin = c.surfaceK();
+            cell.pressureAnomalyPa = c.pressurePa();
+            cell.pressureGradientXPaPerMeter = c.gradientX();
+            cell.pressureGradientZPaPerMeter = c.gradientZ();
+            cell.backgroundWindX = c.east();
+            cell.backgroundWindZ = c.south();
+            cell.geostrophicWindX = c.external() ? c.east() : -c.east();
+            cell.geostrophicWindZ = c.external() ? c.south() : -c.south();
+            cell.humidity = c.humidity();
+            cells.put(pack(centerCellX-radiusCells+i/frame.width(), centerCellZ-radiusCells+i%frame.width()),cell);
+        }
+        publishReadState();
+    }
+
     synchronized void refresh(
             ServerLevel world,
             AeroServerRuntime.WorldEnvironmentSnapshot environmentSnapshot,
@@ -84,6 +142,13 @@ final class BackgroundMetGrid {
             SeedTerrainProvider provider,
             WorldScaleDriver driver
     ) {
+        if (thermal) {
+            regions = List.of();
+            regionWriter = null;
+            thermal = false;
+            cells.clear();
+            lastRefreshTick = Long.MIN_VALUE;
+        }
         currentWorld = world;
         currentProvider = provider;
         currentDriver = driver;
@@ -262,16 +327,26 @@ final class BackgroundMetGrid {
                 tornadoHeatingKelvin,
                 tornadoMoistening,
                 tornadoUpdraftProxy,
-                surfaceClass
+                surfaceClass,
+                thermal
         );
     }
 
+    boolean hasThermalField() { return readState.thermal(); }
+
     /** Missing columns stay missing until the coordinator publishes its next refresh. */
     Sample sample(BlockPos pos) {
-        return readState.sample(pos);
+        return Regional.nearest(regions,pos,readState).sample(pos);
     }
 
     private Sample sampleFromCell(CellState state, int cellX, int cellZ) {
+        if (thermal) {
+            return new Sample(state.terrainHeightBlocks, state.biomeTemperature, state.ambientAirTemperatureKelvin,
+                    state.deepGroundTemperatureKelvin, state.surfaceTemperatureKelvin, state.roughnessLengthMeters,
+                    state.pressureAnomalyPa, state.pressureGradientXPaPerMeter, state.pressureGradientZPaPerMeter,
+                    state.geostrophicWindX, state.geostrophicWindZ, state.backgroundWindX, state.backgroundWindZ,
+                    state.humidity, 0,0,0,0,0,0,0,0,0,0,state.surfaceClass);
+        }
         WorldScaleTarget target = targetState(state, cellX, cellZ);
         float backgroundWindX = finiteOrDefault(state.backgroundWindX, target.targetWindX);
         float backgroundWindZ = finiteOrDefault(state.backgroundWindZ, target.targetWindZ);
@@ -984,7 +1059,8 @@ final class BackgroundMetGrid {
             float[] tornadoHeatingKelvin,
             float[] tornadoMoistening,
             float[] tornadoUpdraftProxy,
-            byte[] surfaceClass
+            byte[] surfaceClass,
+            boolean thermal
     ) {
         private static final ReadState EMPTY = new ReadState(
                 0,
@@ -1019,7 +1095,8 @@ final class BackgroundMetGrid {
                 new float[0],
                 new float[0],
                 new float[0],
-                new byte[0]
+                new byte[0],
+                false
         );
 
         private boolean empty() {

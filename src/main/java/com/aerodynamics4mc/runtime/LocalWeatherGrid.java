@@ -44,6 +44,15 @@ final class LocalWeatherGrid {
 	}
 
 	private static WeatherColumn computeColumn(MesoscaleGrid.Snapshot snapshot, int localX, int localZ, int layers) {
+		if (snapshot.thermal() != null) {
+			var column = snapshot.thermal().columns()[localX*snapshot.gridWidth()+localZ];
+			// The packet is a display transfer function. Only water crossing the
+			// ground enters precipitation, even when the column is saturated.
+			float cloud = (float)-Math.expm1(-column.cloudMm()/0.12);
+			float precipitation = (float)-Math.expm1(-column.rainMmHour()/1.5);
+			float snow = 1-smoothstep(FREEZING_KELVIN-2,FREEZING_KELVIN+2,column.airK());
+			return new WeatherColumn(cloud,precipitation,snow);
+		}
 		float cloudWater = 0.0f;
 		float precipitation = 0.0f;
 		float snowWeight = 0.0f;

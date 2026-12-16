@@ -45,6 +45,7 @@ platform {
 mixins {
 	common {
 		always(
+			"CampfireDraftMixin",
 			"ServerWorldBlockStateMixin",
 			"event.LevelChunkMixin"
 		)
@@ -52,14 +53,18 @@ mixins {
 	client {
 		always(
 			"client.AscendingParticleMixin",
+			"client.BannerRendererMixin",
 			"client.CampfireSmokeParticleMixin",
 			"client.ClientWorldBlockStateMixin",
+			"client.WeatherEffectRendererMixin",
+			"client.WeatherSkyMixin",
+			"client.WeatherSunMixin",
+			"client.WeatherFogMixin",
 			"client.ParticleAccessor",
 			"client.ParticleEngineMixin",
 			"client.ParticleMixin"
 		)
 		minVersion("1.21.11", "client.LeavesParticleMixin")
-		minVersion("1.21.11", "client.WeatherEffectRendererMixin")
 	}
 }
 

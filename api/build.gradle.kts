@@ -36,7 +36,7 @@ publishing {
             pom {
                 name.set("Aerodynamics4MC API")
                 description.set("Stable Minecraft-free wind sampling API for Aerodynamics4MC integrations.")
-                url.set("https://github.com/MozillaFiredoge/Aerodynamics4MC-Fabric")
+                url.set("https://github.com/MozillaFiredoge/Aerodynamics4MC-Core")
                 licenses {
                     license {
                         name.set("MIT")
@@ -51,9 +51,9 @@ publishing {
                     }
                 }
                 scm {
-                    url.set("https://github.com/MozillaFiredoge/Aerodynamics4MC-Fabric")
-                    connection.set("scm:git:git://github.com/MozillaFiredoge/Aerodynamics4MC-Fabric.git")
-                    developerConnection.set("scm:git:ssh://git@github.com/MozillaFiredoge/Aerodynamics4MC-Fabric.git")
+                    url.set("https://github.com/MozillaFiredoge/Aerodynamics4MC-Core")
+                    connection.set("scm:git:https://github.com/MozillaFiredoge/Aerodynamics4MC-Core.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/MozillaFiredoge/Aerodynamics4MC-Core.git")
                 }
             }
         }
@@ -62,7 +62,8 @@ publishing {
     repositories {
         maven {
             name = "GitHubPages"
-            url = rootProject.layout.buildDirectory.dir("github-pages-maven/maven").get().asFile.toURI()
+            url = providers.gradleProperty("githubPagesMavenDir").orNull?.let { rootProject.file(it).toURI() }
+                ?: rootProject.layout.buildDirectory.dir("github-pages-maven/maven").get().asFile.toURI()
         }
     }
 }

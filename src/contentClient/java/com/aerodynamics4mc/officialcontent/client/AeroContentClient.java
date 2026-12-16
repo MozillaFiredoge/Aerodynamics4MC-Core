@@ -7,6 +7,12 @@ public final class AeroContentClient {
 	private final ClientWindPresenceManager windPresenceManager = new ClientWindPresenceManager();
 	private final GroundDustWindController groundDustWindController = new GroundDustWindController();
 
+	private final SailingClient sailing = new SailingClient();
+
+	public SailingClient sailing() {
+		return sailing;
+	}
+
 	private AeroContentClient() {
 	}
 
@@ -15,11 +21,13 @@ public final class AeroContentClient {
 	}
 
 	public void onClientTick(Minecraft minecraft) {
+		sailing.tick(minecraft);
 		windPresenceManager.onClientTick(minecraft);
 		groundDustWindController.onClientTick(minecraft);
 	}
 
 	public void clear() {
+		sailing.clear();
 		windPresenceManager.clear();
 		groundDustWindController.clear();
 	}

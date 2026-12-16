@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>海风从哪里来 · Aerodynamics4MC</title>
+<style>
+:root{--bg:#080f15;--panel:#101c25;--line:#283740;--ink:#ebf5f5;--muted:#a0b5c2;--mint:#74e5c8;--gold:#ffbe75;--blue:#83bcff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 12% 0,#0e2029,transparent 55%),var(--bg);font:14px/1.55 system-ui,"Noto Sans CJK SC","Microsoft Yahei",sans-serif}
+main{max-width:1360px;margin:auto;padding:24px clamp(14px,3vw,44px) 36px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,3vw,40px);letter-spacing:-.03em;font-weight:650;line-height:1.2;margin-bottom:9px}
+h2{font-size:16px;font-weight:600;letter-spacing:.03em}
+p,.muted{color:var(--muted)}
+button,input,summary{cursor:pointer;accent-color:var(--mint);font:inherit}
+button{border:1px solid var(--line);color:#c2d3dc;background:#14242e;border-radius:7px;padding:8px 10px;white-space:nowrap;transition:background .12s}
+button:hover{color:white;background:#243c4a}
+button[aria-pressed=true]{background:#193936;border-color:#438778;color:#9ff1d9}
+button:disabled{pointer-events:none;opacity:.5}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.row,header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{font:600 12px var(--mono);letter-spacing:.12em;color:#b1c6cf}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{color:var(--mint)}
+nav small{font:12px var(--mono);color:var(--muted);letter-spacing:.07em}
+header{margin:25px 0 23px;align-items:flex-end}
+.stamp{font:12px var(--mono);color:var(--mint);letter-spacing:.08em}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:17px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
+.stage{display:flex;flex-direction:column}
+.strip{padding:13px 19px;flex-wrap:wrap}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.key:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+#field{display:block;width:100%;min-height:260px;height:clamp(275px,25vw,365px);flex:1 1 auto;contain:size;background:#101f2e}
+#ground{display:block;width:100%;height:35px;touch-action:none;cursor:crosshair}
+.stats,.ledger{display:grid;grid-template-columns:repeat(4,1fr)}
+.stats{padding:17px 0;border-bottom:1px solid var(--line)}
+.stat{padding-left:clamp(12px,1.6vw,24px);border-right:1px solid var(--line)}
+.stat:last-child{border:none}
+.stat b{font:550 clamp(21px,2.1vw,30px) var(--mono);display:inline-block;margin-top:5px;letter-spacing:-.05em;color:var(--c)}
+.stat span,.stat small,.caption{font-size:12px;color:var(--muted)}
+.stat span{display:block}
+.stat small{font-family:var(--mono);margin-left:4px}
+.timeline{padding:16px 20px 12px}
+#time{font:17px var(--mono);letter-spacing:.02em}
+#trend{width:100%;display:block;height:68px;cursor:crosshair;touch-action:none}
+#scrub{display:block;width:100%;margin:0;height:13px}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font:11px var(--mono);margin-top:6px}
+.btns{display:flex;align-items:center;gap:6px}
+.btns button{font-size:13px;padding:6px 11px}
+#play{background:var(--mint);color:#08221d;border:1px solid transparent;font-weight:600;min-width:78px}
+#play:hover{background:#a6f6df}
+#status{color:var(--mint);font-size:12px}
+#progress{height:2px;background:var(--mint);transform-origin:left;transform:scaleX(0)}
+aside{padding:19px 20px;display:flex;flex-direction:column;gap:17px}
+.link{color:var(--mint);padding:0 2px;background:none;border:none;font-size:13px}
+.section{border-top:1px solid var(--line);padding-top:15px}
+.section>label,.topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#surfaces{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+#surfaces button{font-size:13px;padding:9px 0}
+#surfaceInfo{font-size:12px;line-height:1.75;min-height:42px}
+label output,.topline output{font:600 14px var(--mono);color:var(--gold)}
+input[type=range]{margin:10px 0 0;width:100%;height:15px}
+input[type=checkbox]{margin:0;width:17px;height:17px}
+#sun{accent-color:var(--gold)}
+#humid{accent-color:var(--blue)}
+#humidOut{color:var(--blue)}
+.presets{display:flex;gap:14px;margin-top:8px}
+.presets button{color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:12px}
+#summary{background:#0c171f;border-radius:9px;padding:13px 14px;font-size:13px;color:#c3d6dd;line-height:1.8;flex:1}
+#summary b{color:var(--mint);font-size:13px;display:block;margin-bottom:4px}
+details{margin:16px 0 0;padding:15px 20px}
+summary{font-weight:550}
+summary span{font-weight:400;margin-left:16px}
+.ledger{margin:16px 0 12px;display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+.ledger div{font-size:12px;color:var(--muted)}
+.ledger b{display:block;font:17px var(--mono);color:var(--ink)}
+footer{display:flex;gap:14px;justify-content:space-between;margin-top:14px}
+footer p{font-size:12px;line-height:1.7}
+@media(min-width:861px) and (max-height:970px){
+main{padding-top:16px}header{margin:13px 0 16px}h1{font-size:32px;margin-bottom:5px}
+aside{gap:12px;padding:15px 18px}.section{padding-top:11px}#surfaces button{padding:7px 0}
+#surfaceInfo{min-height:0}#field{height:clamp(240px,36vh,330px)}.timeline{padding:10px 17px}
+.stats{padding:12px 0}#trend{height:54px}#summary{padding:10px 12px}
+}
+@media(min-width:861px) and (max-height:810px){
+header p{font-size:13px}header{margin:8px 0 10px}h1{font-size:27px}
+aside{gap:9px}.section{padding-top:8px}
+#surfaces{margin:6px 0}.presets{margin-top:4px}#surfaces button{padding:6px 0}
+}
+@media(max-width:1030px){
+.layout{grid-template-columns:minmax(0,1fr) 271px;gap:10px}
+aside{padding:16px 13px}.stat{padding-left:11px}.stat b{font-size:21px}.stat small{margin-left:2px;font-size:11px}
+}
+@media(max-width:860px){
+.layout{grid-template-columns:1fr}.stamp{display:none}
+#surfaces{grid-template-columns:repeat(3,1fr)}
+#surfaceInfo{min-height:0}aside{padding:18px;gap:14px}
+#field{height:300px}.timeline{padding:14px}
+}
+@media(max-width:570px){
+header{margin:18px 0}nav small{font-size:10px;letter-spacing:0}
+main{padding:17px 11px}.stats{grid-template-columns:1fr 1fr;row-gap:12px;padding:12px 0}
+.stat:nth-child(2){border:0}.stat b{font-size:22px}
+#field{height:245px;min-height:245px}.strip{padding:11px 13px;gap:7px}
+.btns button{padding:5px 8px}#time{font-size:14px}
+#status{font-size:11px}#trend{height:58px}
+#surfaces button{font-size:12px}summary span{margin:5px 0 0;display:block}
+footer{flex-direction:column;gap:5px}header p{font-size:13px}.legend{gap:10px}
+}
+</style>
+</head>
+<body>
+<main>
+<nav>
+<div class="logo"><svg width="34" height="22" viewBox="0 0 34 22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+<path d="M2 7h14a3 3 0 1 0-3-3M1 12h27a4 4 0 1 0-4-4M6 17h13a2 2 0 1 1-2 2"/></svg>AERODYNAMICS4MC</div>
+<small>WEATHER LAB &nbsp; / &nbsp; 01</small>
+</nav>
+<header>
+<div><h1>海风从哪里来？</h1><p>从静止的空气开始。换一片地表，观察接下来两小时的风、云和雨。</p></div>
+<span class="stamp">2D &nbsp; / &nbsp; 7.68 × 1.44 km &nbsp; / &nbsp; 64 × 24</span>
+</header>
+<div class="layout">
+<section class="card stage">
+<div class="row strip"><h2>大气剖面</h2>
+<div class="legend"><span class="key" style="--c:var(--gold)">同高度偏暖</span><span class="key" style="--c:#d6e7f2">云水</span><span class="key" style="--c:var(--blue)">雨水</span><span style="color:var(--mint)">⟶ 气流</span></div></div>
+<canvas id="field" aria-label="气流方向、相对暖区、云水和雨水的垂直剖面"></canvas>
+<canvas id="ground" aria-label="地表，按下并拖动可交换水陆"></canvas>
+<div class="stats">
+<div class="stat" style="--c:var(--mint)"><span>中心低层风</span><b id="low">—</b><small>m/s</small></div>
+<div class="stat" style="--c:#c5eae7"><span>中心高层风</span><b id="high">—</b><small>m/s</small></div>
+<div class="stat" style="--c:var(--gold)"><span>地表温差</span><b id="dT">—</b><small>K</small></div>
+<div class="stat" style="--c:var(--blue)"><span>地面最大雨强</span><b id="rate">—</b><small>mm/h</small></div>
+</div>
+<div class="timeline">
+<div class="row"><div class="row"><span id="time">00:00:00</span><span id="status" role="status">正在计算</span></div>
+<div class="btns"><button id="peak" disabled>雨峰</button><button id="play" disabled>从头看</button></div></div>
+<canvas id="trend" aria-label="低层风速与地面最大雨强，点击跳转"></canvas>
+<input type="range" id="scrub" aria-label="模拟时间" min="0" max="180" value="0" disabled>
+<div class="ticks"><span>0 min</span><span>30</span><span>60</span><span>90</span><span>120</span></div>
+</div>
+<div id="progress"></div>
+</section>
+<aside class="card">
+<div class="row"><h2>实验条件</h2><button class="link" id="reset">恢复初始设置</button></div>
+<div class="section">
+<div class="topline">地表分布 <span id="coverage" class="caption"></span></div>
+<div id="surfaces">
+<button data-land="coast">左海右陆</button><button data-land="mirror">左陆右海</button>
+<button data-land="flat">超平坦草地</button><button data-land="island">中央小岛</button>
+<button data-land="bay">迎风湾 · 实测</button><button data-land="generator">迎风湾 · 生成器</button>
+</div>
+<p id="surfaceInfo"></p></div>
+<div class="section"><label for="sun">净辐射输入 <output id="sunOut">620 W/m²</output></label>
+<input type="range" min="0" max="1100" step="10" id="sun" value="620">
+<div class="presets"><button id="dark" class="link">关闭日照</button><button id="sunny" class="link">恢复日照</button></div></div>
+<div class="section">
+<label for="humid">初始水汽 / 饱和值 <output id="humidOut">95%</output></label>
+<input type="range" id="humid" min="0" max="99" step="1" value="95">
+<div class="presets"><button id="dry" class="link">偏干 45%</button><button id="wet" class="link">潮湿 95%</button></div>
+</div>
+<div class="section"><label for="evap">允许水面蒸发 <input type="checkbox" id="evap" checked></label></div>
+<div id="summary" aria-live="polite">正在从初始条件计算气流和水分输运…</div>
+</aside>
+</div>
+<details class="card" open>
+<summary>水量收支与数值检查<span id="check" class="caption"></span></summary>
+<div class="ledger" id="ledger"></div>
+<p class="caption">水量均为全域平均等效水深，单位 mm。初始水汽加蒸发，等于当前水汽、云水、空中雨水与累计落地水量之和。地表水源充足，陆面不蒸发。</p>
+</details>
+<footer><p>绿线表示中心低层水平风速的大小，蓝线表示地面最大雨强，两条曲线各自归一化。中线标出测风位置。<br>低层取 0–180 m，高层取 1,080–1,440 m。温差和低层压差均为右侧四分点减左侧四分点。移动指针可读出当地垂直风。</p>
+<p>独立二维理想实验 · 非游戏实况<br>封闭边界，恒定辐射，简化暖云微物理</p></footer>
+</main>
+<script src="slice.js"></script>
+<script src="experiment.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

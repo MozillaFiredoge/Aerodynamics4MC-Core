@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:adventure/root",
+  "display": {
+    "icon": { "id": "aerodynamics4mc:sailboat" },
+    "title": { "translate": "advancement.aerodynamics4mc.first_voyage.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.first_voyage.description" },
+    "announce_to_chat": false
+  },
+  "criteria": { "sailed": { "trigger": "minecraft:impossible" } }
+}

@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:story/smelt_iron",
+  "display": {
+    "icon": { "id": "minecraft:campfire" },
+    "title": { "translate": "advancement.aerodynamics4mc.campfire_draft.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.campfire_draft.description" },
+    "frame": "task"
+  },
+  "criteria": { "measured": { "trigger": "minecraft:impossible" } }
+}

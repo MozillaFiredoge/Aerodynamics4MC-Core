@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_feather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:feather" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:wind_vane" }
+    }
+  },
+  "requirements": [["has_feather", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:wind_vane"] }
+}

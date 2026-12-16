@@ -40,9 +40,68 @@ public class AeroCommands {
 				.then(Commands.literal("dumpdata").executes(ctx -> dumpRuntimeData(ctx.getSource())))
 				.then(Commands.literal("dump_l1").executes(ctx -> dumpMesoscaleSnapshot(ctx.getSource())))
 				.then(Commands.literal("nested_feedback").executes(ctx -> nestedFeedbackStatus(ctx.getSource())))
+				.then(buildWeatherCommand())
 				.then(buildCaptureL2Command())
 				.then(buildInspectPatchCommand())
 		);
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> buildWeatherCommand() {
+		var weather = Commands.literal("weather").executes(ctx -> weatherStatus(ctx.getSource()));
+		for (WorldWeather.Mode mode : WorldWeather.Mode.values()) {
+			String name = mode.name().toLowerCase(Locale.ROOT);
+			weather.then(Commands.literal(name).executes(ctx -> {
+				var source = ctx.getSource();
+				try {
+					runtime.selectWeather(source.getLevel(), mode);
+					feedback(source, "Weather " + name + " selected for " + source.getLevel().dimension().identifier()
+							+ ". Applies on the next grid refresh. Use /aero weather to inspect.");
+					return 1;
+				} catch (IOException ex) {
+					feedback(source, "Could not save weather mode. " + ex.getMessage());
+					return 0;
+				}
+			}));
+		}
+		return weather;
+	}
+
+	private static int weatherStatus(CommandSourceStack source) {
+		var world = source.getLevel();
+		var weather = runtime.weatherFor(world);
+		var pos = BlockPos.containing(source.getPosition());
+		var grid = mesoscaleMetGrids.get(world.dimension());
+		var live = grid == null ? null : grid.sample(pos);
+		String velocity = live == null ? "pending" : String.format(Locale.ROOT,"E %+.3f S %+.3f m/s",live.windX(),live.windZ());
+		feedback(source, "Weather " + weather.mode().name().toLowerCase(Locale.ROOT) + " · live L1 " + velocity);
+		var frame = weather.mode()==WorldWeather.Mode.NATURAL && grid!=null
+                ? grid.snapshotAt(pos).thermal() : weather.latest();
+		var column = frame == null ? null : frame.at(pos);
+		if (column == null) {
+			feedback(source, weather.mode() == WorldWeather.Mode.CLASSIC
+					? "Use /aero weather observe to compare with a thermal simulation."
+					: "Waiting for local atmosphere coverage.");
+			return 1;
+		}
+		var surface = column.terrain();
+		String origin = surface.observedColumns() < 0 ? "terrain API" : surface.observedColumns() == 0
+				? "generator" : surface.observedColumns() + "/256 sampled";
+		feedback(source,String.format(Locale.ROOT,
+				"%s · water %.1f%% · clear-sky net %+.0f W/m² · ground %.1f °C · air %.1f °C · %+.2f Pa",
+				origin,100*surface.waterFraction(),frame.radiation(),column.surfaceK()-273.15,column.airK()-273.15,column.pressurePa()));
+		feedback(source,String.format(Locale.ROOT,
+				"%s E %+.3f S %+.3f m/s · cloud %.3f mm · rain %.3f mm/h · CFL %.3f · water error %.1e mm · heat error %.1e J/m²",
+				column.external() ? "Wind API" : "Thermal",column.east(),column.south(),column.cloudMm(),
+				column.rainMmHour(),frame.budget().cfl(),frame.budget().error(),Math.abs(frame.heat().residual())));
+		var budget = frame.budget();
+		feedback(source,String.format(Locale.ROOT,
+				"Soil %.2f mm · grid rain %.3f mm · upper exchange %+.3f mm · edge %+.3f mm · %s",
+				column.soilMm(),budget.fallen(),budget.ventilation(),budget.lateral(),weather.checkpointStatus()));
+		var stats = weather.regionStats();
+		if (stats!=null) feedback(source,String.format(Locale.ROOT,
+				"%d/%d active areas · %d region pages · %d columns restored · %d storage errors",
+				weather.activeCount(),WorldWeather.MAX_WINDOWS,stats.pages(),stats.restored(),stats.failures()));
+		return 1;
 	}
 
 	private static int executeStatus(CommandSourceStack source) {

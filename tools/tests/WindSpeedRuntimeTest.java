@@ -13,6 +13,7 @@ import java.util.UUID;
 /** Exercise physical wind limits and drag with production weather grids and native transport. */
 public final class WindSpeedRuntimeTest {
     public static void run(ServerLevel world) throws Exception {
+        checkWeakBreeze();
         var key = world.dimension().location();
         var dimension = A4mcId.of(key.getNamespace(),key.getPath());
         boolean originalDrag = AeroAtmosphereApi.backgroundWindDragEnabled(dimension);
@@ -108,6 +109,19 @@ public final class WindSpeedRuntimeTest {
             else AeroServerRuntime.mesoscaleMetGrids.put(world.dimension(),oldGrid);
         }
     }
+    private static void checkWeakBreeze() throws Exception {
+        var runtime = AeroServerRuntime.getInstance();
+        for (int x = -8; x <= 8; x++) {
+            var pos = new BlockPos(x, 65, 54);
+            for (float speed : new float[]{0, 0.001f, 0.19f, 0.20f, 0.21f, 2f}) {
+                float along = (float) invoke(runtime, "l1GustComponent", pos, 13732L, 0, speed, 0f, 2f, 1f);
+                float across = (float) invoke(runtime, "l1GustComponent", pos, 13732L, 2, speed, 0f, 2f, 1f);
+                check(speed > 0 ? along > 0 : along == 0, "Weak gust reversed or blew in dead calm");
+                check(Math.abs(across) <= 0.121f * (speed + along), "Crossing a block changed wind direction");
+            }
+        }
+    }
+
     private static Object invoke(Object target,String name,Object...args) throws Exception {
         for(var method:target.getClass().getDeclaredMethods()) if(method.getName().equals(name)) {
             method.setAccessible(true);return method.invoke(target,args);

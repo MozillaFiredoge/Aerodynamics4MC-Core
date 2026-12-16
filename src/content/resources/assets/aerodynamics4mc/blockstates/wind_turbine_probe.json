@@ -1,5 +1,6 @@
 {
   "variants": {
-    "": { "model": "aerodynamics4mc:block/wind_turbine_probe" }
+    "tunnel_mode=false": { "model": "aerodynamics4mc:block/wind_turbine_probe" },
+    "tunnel_mode=true": { "model": "aerodynamics4mc:block/wind_turbine_probe_tunnel" }
   }
 }

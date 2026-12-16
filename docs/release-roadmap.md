@@ -4,10 +4,45 @@ This document is the release-facing roadmap for Aerodynamics4MC. It defines what
 
 Target first public stable release: **v0.1 on 2026-05-04**.
 
-## Pending: weather indexing and atmosphere integrations
+## v0.3.0 — Survival wind tunnels
 
+- Build a fan and two rings of eight duct blocks. A handheld meter resolves the fan jet and the weather wind separately. Aiming at a block face fixes the sample position for repeat measurements. Sneak-use retains the detailed atmospheric diagnostics.
+- A turbine probe can measure the space above it and report fan speed as redstone strength. Existing probes start in weather turbine mode. Installed fans start enabled and can be switched off by hand.
+- Reach 2.50 m/s at least four blocks downstream to earn the wind tunnel goal. Ring completeness, axial distance, opposing fans and obstructions affect the result on the server.
+- Fans, ducts, probes and vanes have survival recipes, recipe-book unlocks and block drops. Each duct recipe makes one ring.
+
+### Fan workshop
+
+Fans move loose items using the same server-side flow as the meter and probe. Each crossing combines visible jets once. Casings extend the reach, and one full glass block beside the bore can seal an inspection window in a ring of seven ducts. Sneak-use with an empty hand to opt into redstone control. Existing fans retain their manual state. The [workshop save](../examples/windward-cove/README.md) has two hopper destinations, a switchable side fan, a wind speed readout and separate comparator lights for stored cargo.
+
+### Sailing preview
+
+The dinghy has a working sail, a masthead pennant, automatic and manual trim, a helm display and a short first-voyage goal. The [lighthouse run](../examples/windward-cove/README.md) provides a marked route for trying it. Install matching Core and Content builds on both ends of a connection. The new Content payload carries the requested sail position.
+
+The helm now builds turn rate gradually and interpolates both the hull and camera between ticks. The dial reports sustained wind relative to the bow. The masthead pennant shows apparent wind. A weak L1 breeze keeps its direction across adjacent blocks, and short gusts change sail drive without forcing a change of tack. See the [steering and sailing wind notes](vnext-sailing-prototype.md).
+
+### Playtest the survival mail route
+
+[Windward Cove – 海上邮路](../examples/windward-cove/README.md) connects wind observations, sailing, a return shipment and the workshop. The weather map shows current wind, clouds, rain, humidity, terrain and lift. A marked cell gives a heading and launch advice. Ordinary saves keep classic weather. The experimental CPU model reads existing terrain without requesting distant chunks. It follows up to four active areas per dimension and stores measurements and dormant weather by location. See the [weather tests](thermal-weather.md) for assumptions and limits.
+
+The first weather pass checks the heat and water budgets, a 60-day uniform land and sea control, and day/night reversal on a simple coast. The [climate tests](../tools/tests/ThermalClimateTest.java) run with the integration contracts. Isolated tests cover an ordinary Overworld, a return after ten game days, and three separated server players.
+
+For the next weather pass, compare a valley, a mountain ridge and a broad coastline under the same clock. Check wind direction and duration, whether cloud and precipitation move together, and what a player can see and hear before rain arrives. Keep calm air, time at sea and sailing against the wind in the playtests.
+Before enabling natural weather by default, measure cost and disk growth during long journeys, try live multiplayer splits and reunions, and check transitions between overlapping areas. Collect first-time player feedback on finding the outbound gates and returning a receipt without commands.
+
+### Crafting and weather fixes included in 0.3.0
+
+- The Content addon packages the shaped-recipe ingredient format for each Minecraft version.
+  White wool, a compass and a wind meter unlock the sailboat, wind meter and map respectively.
+- NeoForge Core JARs now include each native solver library once, fixing duplicate ZIP entries.
+- Update Core on both ends of a multiplayer connection. NeoForge negotiates the new weather
+  protocol during setup. Fabric uses a versioned play channel and disconnects peers advertising
+  the old channel with an upgrade message. Fabric sends the initial snapshot once both
+  the connection and the new channel are ready.
 - #21: L1 weather packets and meteorological maps use the snapshot's X/layer/Z index function,
   matching snapshot writes and diagnostics. Multi-layer data no longer mixes Z and layer indices.
+- Server rain queries use the weather grid's own Z origin, including when the grid is far
+  from the X=Z diagonal. On Minecraft 1.21.1 the same local rain now reaches `Level.isRainingAt`.
 - #22: `AeroAtmosphereApi.registerCoriolisProvider` supplies one world-coordinate Coriolis model
   to L0 and L1. Unclaimed dimensions/columns retain their legacy behavior.
 - #24: Per-dimension altitude lapse settings are shared by L0, L1, instability thresholds and
@@ -20,9 +55,12 @@ Target first public stable release: **v0.1 on 2026-05-04**.
   wind rather than the experimental L2 atlas's narrower range.
 
 Minecraft-free checks: `python3 tools/check-integration-contracts.py`.
-The isolated server suite `python3 tools/check-coarse-grid-runtime.py` also exercises actual
-rain/cloud/snow packets, all eight map layers, lapse rates at all four sampling paths, hemisphere
-turning, a zero Coriolis factor and forcing invalidation. It also tests external strong wind,
+The isolated server suite `python3 tools/check-coarse-grid-runtime.py` checks all seven recipe
+book unlocks, their crafting outputs, survival sailboat placement and the wind tunnel from placement
+to the meter, advancement and redstone line. It also checks dropped-item travel, control modes, viewing ports, blocked and opposing jets, hopper deliveries and vertical lift. It also exercises local
+rain on an offset grid, vanilla rain beyond that grid, rain/cloud/snow packets, all eight map layers,
+lapse rates at all four sampling paths, hemisphere turning, a zero Coriolis factor and
+forcing invalidation. It also tests external strong wind,
 drag switching, diagonal speed limits, native solver stability and coarse packet encoding.
 It retains #19's concurrency regressions.
 Integrations such as PhysGeo must opt in through the new API; that mod combination is not tested here.
@@ -86,13 +124,12 @@ The mod is not primarily an aircraft CFD mod. The solvers exist to support playe
 - optional local airflow affected by buildings, heat, and machines,
 - stable wind APIs for other mods.
 
-After community feedback, the immediate vNext sequence is:
+The earlier visual-weather and sailing work is documented in these two designs.
 
 1. [`vNext: Cinematic Weather Update`](vnext-cinematic-weather-update.md) — strengthen weather and wind as visual spectacle.
 2. [`vNext: Sailing Prototype`](vnext-sailing-prototype.md) — prove wind as a simple vehicle resource without touching aircraft handling.
 
-Older weather-station, wind-power, and ventilation phases remain valid later work, but they are no longer the next
-mainline priority.
+The 0.3.0 survival experiment above is the current release target. Forecasting and larger ventilation systems remain future work.
 
 ## Maintenance Principles
 
@@ -236,15 +273,14 @@ Full scope: [`docs/vnext-cinematic-weather-update.md`](vnext-cinematic-weather-u
 
 Prove that wind can drive a simple vehicle in a way players expect and enjoy.
 
-Full scope: [`docs/vnext-sailing-prototype.md`](vnext-sailing-prototype.md).
+The [playable sailing preview](vnext-sailing-prototype.md) is part of the 0.3.0 development build.
 
-### Planned Work
+### Implemented
 
-- Add a reduced-order 2D sailing force model.
-- Use `GameplayWindSample` as the environment input.
-- Provide automatic sail trim by default.
-- Add simple player feedback for headwind / side wind / tailwind states.
-- Keep the prototype independent from aircraft and Create: Aeronautics flight physics.
+- A horizontal sailing model driven by the server's `GameplayWindSample`.
+- Automatic trim on launch, optional manual trim and a low-speed rowing fallback.
+- Moving rigging, an apparent-wind pennant and a bow-relative helm display.
+- Independent boat controls with no changes to aircraft or Create: Aeronautics flight physics.
 
 ### Success Criteria
 
@@ -281,7 +317,7 @@ support storm visuals later.
 - Strong wind has readable causes and spatial structure.
 - Gusts are predictable enough for gameplay, not pure random noise.
 
-## v0.3: Weather Stations And Forecast Confidence
+## Future milestone — Weather stations and forecast confidence
 
 ### Goal
 

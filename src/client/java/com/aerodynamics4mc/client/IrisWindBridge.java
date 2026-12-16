@@ -2,7 +2,6 @@ package com.aerodynamics4mc.client;
 
 import com.aerodynamics4mc.ModTemplate;
 import com.aerodynamics4mc.api.SamplePolicy;
-import com.aerodynamics4mc.api.client.minecraft.AeroMinecraftClientWindApi;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -39,7 +38,7 @@ public final class IrisWindBridge {
     private static Object irisApiInstance;
     private static Method irisShaderPackInUseMethod;
 
-    private final AeroVisualizer visualizer;
+    private final ClientWindEnvironment environment;
     private DynamicTexture windTexture;
     private float[] targetWindField;
     private float[] bendField;
@@ -65,9 +64,14 @@ public final class IrisWindBridge {
     private long lastDiagnosticTick = Long.MIN_VALUE;
     private boolean loggedMissingIris;
     private boolean loggedInactiveShaderpack;
+    private boolean shaderPackActive;
 
-    IrisWindBridge(AeroVisualizer visualizer) {
-        this.visualizer = visualizer;
+    public boolean shaderPackActive() {
+        return shaderPackActive;
+    }
+
+    IrisWindBridge(ClientWindEnvironment environment) {
+        this.environment = environment;
     }
 
     void onRuntimeState(boolean streamingEnabled) {
@@ -84,6 +88,7 @@ public final class IrisWindBridge {
 
     public void onClientTick(Minecraft client) {
         boolean irisLoaded = ModTemplate.xplat().isModLoaded("iris");
+        shaderPackActive = irisLoaded && isShaderPackInUseReflective();
         if (!irisLoaded) {
             if (!loggedMissingIris) {
                 LOGGER.info("Iris wind bridge idle: Iris mod not loaded");
@@ -93,8 +98,7 @@ public final class IrisWindBridge {
         }
         loggedMissingIris = false;
 
-        boolean shaderPackInUse = isShaderPackInUseReflective();
-        if (!shaderPackInUse) {
+        if (!shaderPackActive) {
             if (!loggedInactiveShaderpack) {
                 LOGGER.info("Iris wind bridge idle: no active shaderpack detected");
                 loggedInactiveShaderpack = true;
@@ -193,11 +197,8 @@ public final class IrisWindBridge {
             double worldY = originY + (y + 0.5) * CELL_SIZE_BLOCKS;
             double worldZ = originZ + (z + 0.5) * CELL_SIZE_BLOCKS;
             Vec3 sampledWind = streamingEnabled
-                    ? AeroMinecraftClientWindApi.sampleEffectiveVelocity(
-                    client.level,
-                    new Vec3(worldX, worldY, worldZ),
-                    SamplePolicy.CLIENT_LOCAL_PREFERRED
-            )
+                    ? environment.outdoorFlow(client.level, new Vec3(worldX, worldY, worldZ),
+                            SamplePolicy.CLIENT_LOCAL_PREFERRED).velocity()
                     : Vec3.ZERO;
             targetWindField[windBase] = (float) sampledWind.x;
             targetWindField[windBase + 1] = (float) sampledWind.y;

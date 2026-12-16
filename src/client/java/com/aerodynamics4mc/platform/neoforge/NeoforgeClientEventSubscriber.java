@@ -39,9 +39,13 @@ public class NeoforgeClientEventSubscriber {
 		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
 			Minecraft minecraft = Minecraft.getInstance();
 			AeroClientMod.getInstance().getLocalAirflowService().onClientTick(minecraft);
-			AeroClientMod.getInstance().getVisualizer().onClientTick();
+			if (!minecraft.isPaused()) {
+				AeroClientMod.getInstance().getVisualizer().onClientTick();
+			}
 			AeroClientMod.getInstance().getIrisWindBridge().onClientTick(minecraft);
 			AeroClientMod.getInstance().getWindAmbienceManager().onClientTick(minecraft);
+			AeroClientMod.getInstance().getWindSurfaceRenderer().onClientTick(
+					minecraft, AeroClientMod.getInstance().getIrisWindBridge().shaderPackActive());
 		});
 
 		// Client Disconnect
@@ -52,18 +56,21 @@ public class NeoforgeClientEventSubscriber {
 				AeroClientMod.getInstance().getIrisWindBridge().clear();
 				AeroClientMod.getInstance().getWindAmbienceManager().clear();
 				AeroClientMod.getInstance().getMeteorologicalMapData().clear();
+				AeroClientMod.getInstance().getWindSurfaceRenderer().clear();
+				AeroClientMod.getInstance().getWindPennantRenderer().clear();
+				AeroClientMod.getInstance().getWindEnvironment().clear();
 				AeroClientMod.getInstance().getLocalWeatherData().clear();
 			}
 		});
 
 		// Render events
 		//? >=1.21.11 {
-		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterTranslucentBlocks event) -> AeroClientMod.getInstance().getVisualizer().renderAtlasOverlay(event));
+		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterTranslucentBlocks event) -> renderWind(event));
 		NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent.AfterLevel event) -> AeroClientMod.getInstance().getIrisWindBridge().onRenderFrame());
 		//?} <1.21.11 {
 		/*NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
 			if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-				AeroClientMod.getInstance().getVisualizer().renderAtlasOverlay(event);
+				renderWind(event);
 			} else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
 				AeroClientMod.getInstance().getIrisWindBridge().onRenderFrame();
 			}
@@ -76,6 +83,13 @@ public class NeoforgeClientEventSubscriber {
 				AeroClientCommands.register(event.getDispatcher(), event.getBuildContext());
 			}
 		});
+	}
+
+	private static void renderWind(RenderLevelStageEvent event) {
+		Minecraft client = Minecraft.getInstance();
+		var mod = AeroClientMod.getInstance();
+		mod.getWindSurfaceRenderer().render(client, event.getPoseStack(), client.renderBuffers().bufferSource());
+		mod.getVisualizer().renderAtlasOverlay(event);
 	}
 }
 //?}

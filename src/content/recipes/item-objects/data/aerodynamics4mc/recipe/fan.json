@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" I ", "PRP", " I "],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "P": { "tag": "minecraft:planks" }
+  },
+  "result": { "id": "aerodynamics4mc:fan", "count": 1 }
+}

@@ -33,7 +33,9 @@ public class FabricPlatform implements Platform {
 
 	@Override
 	public void sendPacketToClient(IPacket packet, ServerPlayer player) {
-		ServerPlayNetworking.send(player, new FabricCustomPayload(packet));
+		if (ServerPlayNetworking.canSend(player, FabricCustomPayload.CUSTOM_PAYLOAD_ID)) {
+			ServerPlayNetworking.send(player, new FabricCustomPayload(packet));
+		}
 	}
 }
 *///?}

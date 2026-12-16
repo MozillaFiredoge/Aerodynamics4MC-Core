@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" C ", "C C", " C "],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" }
+  },
+  "result": { "id": "aerodynamics4mc:duct", "count": 8 }
+}

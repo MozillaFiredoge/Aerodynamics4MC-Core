@@ -1,6 +1,7 @@
 package com.aerodynamics4mc.officialcontent;
 
 import com.aerodynamics4mc.ModTemplate;
+import com.aerodynamics4mc.block.ChimneyDraft;
 import com.aerodynamics4mc.block.FanBlock;
 import com.aerodynamics4mc.block.FanBlockEntity;
 import com.aerodynamics4mc.block.ModBlocks;
@@ -36,8 +37,13 @@ public final class BuiltinAeroContentBootstrap implements AeroContentBootstrap {
 		}
 		AeroBlockBehaviors.register(new AeroBlockBehaviors.Provider() {
 			@Override
+			public void onCampfireTick(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos) {
+				ChimneyDraft.tick(world,pos);
+			}
+
+			@Override
 			public boolean isFan(BlockState state) {
-				return state != null && state.is(ModBlocks.FAN_BLOCK);
+				return state != null && state.is(ModBlocks.FAN_BLOCK) && state.getValue(FanBlock.ENABLED);
 			}
 
 			@Override
@@ -60,7 +66,11 @@ public final class BuiltinAeroContentBootstrap implements AeroContentBootstrap {
 
 	private static void registerFabric() {
 		//? fabric {
-		/*ModEntities.register();
+		/*var type = com.aerodynamics4mc.vehicle.SailControl.TYPE;
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(type, com.aerodynamics4mc.vehicle.SailControl.CODEC);
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(type,
+				(control, context) -> context.server().execute(() -> control.handle(context.player())));
+		ModEntities.register();
 		ModBlocks.register();
 		ModParticles.register();
 		*///?}

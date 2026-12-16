@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -26,6 +27,10 @@ public class AeroClientCommands {
 
 	public static void register(final CommandDispatcher<CommandSourceStack> dispatcher,
 	                            final CommandBuildContext buildContext) {
+
+		// A waxed sign has permission level 2. Keep it independent of the admin-only /aero tree.
+		dispatcher.register(Commands.literal("aero_downpour")
+				.executes(ctx -> startDownpour(ctx.getSource())));
 
 		dispatcher.register(
 				Commands.literal("aero_client_l2")
@@ -78,6 +83,9 @@ public class AeroClientCommands {
 										.executes(ctx -> cinematicStatus(ctx.getSource())))
 								.then(Commands.literal("clear")
 										.executes(ctx -> clearCinematicStorm(ctx.getSource())))
+								.then(previewWindCommands())
+						.then(Commands.literal("downpour")
+								.executes(ctx -> startDownpour(ctx.getSource())))
 								.then(Commands.literal("storm")
 										.executes(ctx -> setCinematicStorm(ctx.getSource(), 1.0f, 0))
 										.then(Commands.argument("intensity", FloatArgumentType.floatArg(0.0f, 1.0f))
@@ -1153,38 +1161,73 @@ public class AeroClientCommands {
 		return 1;
 	}
 
-	private static int cinematicStatus(CommandSourceStack source) {
-		AeroClientMod mod = AeroClientMod.getInstance();
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.level == null || minecraft.player == null) {
-			source.sendSuccess(() -> Component.literal(mod.getLocalWeatherData().stormVisualOverrideStatus(source.getLevel())), false);
-			return 1;
+	private static LiteralArgumentBuilder<CommandSourceStack> previewWindCommands() {
+		var wind = Commands.literal("wind");
+		for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+			wind.then(Commands.literal(direction.getSerializedName())
+					.then(Commands.argument("speed", FloatArgumentType.floatArg(0, 40))
+							.executes(ctx -> {
+								float speed = FloatArgumentType.getFloat(ctx, "speed");
+								Minecraft client = Minecraft.getInstance();
+								String name = direction.getSerializedName();
+								Vec3 velocity = new Vec3(direction.getStepX() * speed, 0, direction.getStepZ() * speed);
+								client.execute(() -> {
+									if (client.level != null) {
+										AeroClientMod.getInstance().getWindEnvironment().previewWind(client.level, name, velocity);
+									}
+								});
+								ctx.getSource().sendSuccess(() -> Component.literal(
+										"Visual wind toward " + name + " at " + speed + " m/s for 60 s. Measurements unchanged."), false);
+								return 1;
+							})));
 		}
-		AeroWindStatus status = AeroWindStatus.sample(minecraft);
-		source.sendSuccess(
-				() -> Component.literal(mod.getLocalWeatherData().stormVisualOverrideStatus(minecraft.level)
-						+ String.format(
-								java.util.Locale.ROOT,
-								"; effective sample %.2f m/s mean=(%.2f, %.2f, %.2f) gust=(%.2f, %.2f, %.2f) source=%s/%s",
-								status.effectiveSpeed(),
-								status.meanX(),
-								status.meanY(),
-								status.meanZ(),
-								status.gustX(),
-								status.gustY(),
-								status.gustZ(),
-								status.level(),
-								status.authority()
-						)),
-				false
-		);
+		return wind;
+	}
+
+	private static int cinematicStatus(CommandSourceStack source) {
+		Minecraft client = Minecraft.getInstance();
+		// Observe the same queue as start/clear, even when commands arrive in one server tick.
+		client.execute(() -> {
+			if (client.level == null || client.player == null) return;
+			AeroWindStatus status = AeroWindStatus.sample(client);
+			String preview = AeroClientMod.getInstance().getWindEnvironment().previewStatus(client.level);
+			Component report = Component.literal(preview + String.format(java.util.Locale.ROOT,
+					" | measured wind %.2f m/s mean=(%.2f, %.2f, %.2f) gust=(%.2f, %.2f, %.2f) source=%s/%s",
+					status.effectiveSpeed(), status.meanX(), status.meanY(), status.meanZ(),
+					status.gustX(), status.gustY(), status.gustZ(), status.level(), status.authority()));
+			source.getServer().execute(() -> source.sendSuccess(() -> report, false));
+		});
+		return 1;
+	}
+
+	private static int startDownpour(CommandSourceStack source) {
+		Minecraft client = Minecraft.getInstance();
+		if (!client.hasSingleplayerServer() || source.getLevel().dimension() != Level.OVERWORLD
+				|| source.getPlayer() == null || client.player == null
+				|| !source.getPlayer().getUUID().equals(client.player.getUUID())) {
+			source.sendFailure(Component.literal("Use the downpour preview in a single-player Overworld."));
+			return 0;
+		}
+		client.execute(() -> {
+			if (client.level == null || client.player == null || client.level.dimension() != Level.OVERWORLD) return;
+			AeroClientMod mod = AeroClientMod.getInstance();
+			mod.getWindEnvironment().clearPreview();
+			mod.getLocalWeatherData().startDownpour(client.level, client.player.getZ());
+			client.gui.setOverlayMessage(Component.translatableWithFallback("aerodynamics4mc.downpour.start",
+					"Look south · Rain is coming in from the sea · 75 s preview"), false);
+		});
+		source.sendSuccess(() -> Component.literal("Downpour · " + Downpour.SECONDS +
+				" s · Look south. Visuals and sound only. /aero cinematic clear"), false);
 		return 1;
 	}
 
 	private static int setCinematicStorm(CommandSourceStack source, float intensity, int durationSeconds) {
 		AeroClientMod mod = AeroClientMod.getInstance();
 		Level world = source.getLevel();
-		mod.getLocalWeatherData().setStormVisualOverride(intensity, durationSeconds, world);
+		Minecraft.getInstance().execute(() -> {
+			mod.getWindEnvironment().clearPreview();
+			mod.getLocalWeatherData().setStormVisualOverride(intensity, durationSeconds, world);
+		});
 		String duration = durationSeconds <= 0 ? "until cleared" : durationSeconds + " s";
 		source.sendSuccess(
 				() -> Component.literal(String.format(
@@ -1200,8 +1243,11 @@ public class AeroClientCommands {
 
 	private static int clearCinematicStorm(CommandSourceStack source) {
 		AeroClientMod mod = AeroClientMod.getInstance();
-		mod.getLocalWeatherData().clearStormVisualOverride();
-		source.sendSuccess(() -> Component.literal("Cinematic storm visual override cleared"), false);
+		Minecraft.getInstance().execute(() -> {
+			mod.getWindEnvironment().clearPreview();
+			mod.getLocalWeatherData().clearStormVisualOverride();
+		});
+		source.sendSuccess(() -> Component.literal("Cinematic wind and storm previews cleared"), false);
 		return 1;
 	}
 

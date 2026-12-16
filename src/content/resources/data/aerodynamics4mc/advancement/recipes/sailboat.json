@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_white_wool": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:white_wool" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:sailboat" }
+    }
+  },
+  "requirements": [["has_white_wool", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:sailboat"] }
+}

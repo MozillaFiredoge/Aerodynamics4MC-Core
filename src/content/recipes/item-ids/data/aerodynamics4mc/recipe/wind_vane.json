@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["FII", " S "],
+  "key": {
+    "F": "minecraft:feather",
+    "I": "minecraft:iron_nugget",
+    "S": "minecraft:stick"
+  },
+  "result": { "id": "aerodynamics4mc:wind_vane", "count": 1 }
+}

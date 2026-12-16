@@ -2,16 +2,18 @@ package com.aerodynamics4mc.officialcontent.platform.neoforge;
 
 //? neoforge {
 
+import com.aerodynamics4mc.block.ModBlocks;
+import com.aerodynamics4mc.officialcontent.client.FanRenderer;
 import com.aerodynamics4mc.officialcontent.AeroContentConstants;
 import com.aerodynamics4mc.officialcontent.client.AeroContentClient;
 import com.aerodynamics4mc.officialcontent.client.WindDriftParticle;
 import com.aerodynamics4mc.particle.ModParticles;
 import com.aerodynamics4mc.vehicle.ModEntities;
-//? >=1.21.11 {
-import net.minecraft.client.model.geom.ModelLayers;
-//?}
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.BoatRenderer;
+import com.aerodynamics4mc.officialcontent.client.SailingClient;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import com.aerodynamics4mc.officialcontent.client.SailboatRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -35,6 +37,12 @@ public final class NeoforgeContentClientEventSubscriber {
 	}
 
 	@SubscribeEvent
+	public static void registerKeys(RegisterKeyMappingsEvent event) {
+		event.register(SailingClient.SHEET_IN);
+		event.register(SailingClient.EASE);
+	}
+
+	@SubscribeEvent
 	public static void registerParticleProviders(final RegisterParticleProvidersEvent event) {
 		event.registerSpriteSet(ModParticles.SAND_DUST.get(), WindDriftParticle.Provider::new);
 		event.registerSpriteSet(ModParticles.RED_SAND_DUST.get(), WindDriftParticle.Provider::new);
@@ -46,13 +54,8 @@ public final class NeoforgeContentClientEventSubscriber {
 
 	@SubscribeEvent
 	public static void registerEntityRenderers(final EntityRenderersEvent.RegisterRenderers event) {
-		event.registerEntityRenderer(ModEntities.sailboat(), context ->
-				//? >=1.21.11 {
-				new BoatRenderer(context, ModelLayers.OAK_BOAT)
-				//?} <1.21.11 {
-				/*new BoatRenderer(context, false)
-				*///?}
-		);
+		event.registerEntityRenderer(ModEntities.sailboat(), SailboatRenderer::new);
+		event.registerBlockEntityRenderer(ModBlocks.FAN_BLOCK_ENTITY.get(), FanRenderer::new);
 	}
 
 	private static void registerClientEvents() {
@@ -60,6 +63,8 @@ public final class NeoforgeContentClientEventSubscriber {
 			return;
 		}
 		clientEventsRegistered = true;
+		NeoForge.EVENT_BUS.addListener((RenderGuiEvent.Post event) ->
+				AeroContentClient.getInstance().sailing().draw(event.getGuiGraphics()));
 		NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) ->
 				AeroContentClient.getInstance().onClientTick(Minecraft.getInstance()));
 		NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {

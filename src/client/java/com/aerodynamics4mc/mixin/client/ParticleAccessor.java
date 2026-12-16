@@ -10,6 +10,9 @@ public interface ParticleAccessor {
     @Accessor("level")
     ClientLevel a4mc$getWorld();
 
+    @Accessor("age")
+    int a4mc$getAge();
+
     @Accessor("x")
     double a4mc$getX();
 
