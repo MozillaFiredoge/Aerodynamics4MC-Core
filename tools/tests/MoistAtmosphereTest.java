@@ -47,6 +47,9 @@ public final class MoistAtmosphereTest {
             check(flat.east(CENTER)==0 && flat.south(CENTER)==0 && dark.east(CENTER)==0
                     && dark.south(CENTER)==0,"Uniform/dark grid drift");
             near(wet.east(CENTER),-mirrored.east(CENTER-SIDE),1e-6,"Mirror wind");
+            near(wet.surfaceEast(CENTER), -mirrored.surfaceEast(CENTER-SIDE), 1e-6,
+                    "Surface gust must reverse when the shower is mirrored");
+            near(dry.surfaceEast(CENTER), dry.east(CENTER), 1e-9, "Dry flat terrain has no shower outflow");
             near(wet.pressure(CENTER),mirrored.pressure(CENTER-SIDE),1e-5,"Mirror pressure");
             near(wet.budget().fallen(),mirrored.budget().fallen(),1e-6,"Mirror rain");
         }

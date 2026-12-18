@@ -336,6 +336,10 @@ final class MesoscaleGrid implements AutoCloseable {
         return area==null ? publishedSnapshot : area.snapshot;
     }
 
+    ThermalDomain.Frame weatherFrame(BlockPos pos) {
+        return stateAt(pos).thermal();
+    }
+
     Sample sample(BlockPos pos) {
         return stateAt(pos).sample(pos);
     }

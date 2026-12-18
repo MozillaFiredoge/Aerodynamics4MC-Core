@@ -23,6 +23,12 @@ For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4m
 
 Core alone provides weather and the wind API for other mods. The separate Create Aeronautics compatibility JAR is for NeoForge 1.21.1 packs running Sable, Simulated and Aeronautics. Update clients and server together for 0.3.0. This version changes the weather encoding and adds fan and probe block states.
 
+## Test the wind with a feather
+
+With the matching Core and Content preview builds, face across the wind and drop a feather with **Q**. Watch which way it drifts. Stand just downwind of a solid wall and try again. Pick up the feather to unlock the wind vane recipe.
+
+Only airborne feathers catch the outdoor breeze. They settle on the ground, and the wind stops carrying them after two seconds on a long fall. A fan, windcatcher line or chimney can still move cargo in its path.
+
 ## Your first wind tunnel
 
 The 0.3.0 experiment needs one fan, a wind meter and 16 ducts. A turbine probe and eight redstone dust let you turn the measurement into a circuit.
@@ -52,11 +58,86 @@ The server estimates fan flow along a straight centreline up to 20 blocks long, 
 Place a fan at floor level facing along a row of solid blocks. Throw an item in front of it or put a dropper pointing down into the first air block. Put a hopper in the floor under the **fifth** air block. The fan pushes the loose item into the hopper. It leaves players, mobs and stored items alone.
 
 - **Switch the line.** Use the fan with an empty hand to start or stop it. Sneak-use with an empty hand to switch to redstone control. Any positive signal runs it at full speed. Sneak-use again to keep the current state under manual control. Existing fans stay in manual mode.
-- **Extend the line.** Grounded items need at least 1.25 m/s to slide. On ordinary stone a free jet stalls around block six. Try a hopper at block nine, then build three duct rings around blocks two through four. A full clear or stained glass block directly beside the bore can replace one of the eight ducts in each ring. Leave the corners intact. Panes leave a gap.
+- **Extend the line.** Most grounded items need 1.25 m/s to slide. Paper, feathers and vanilla maps need 0.35 m/s. On ordinary stone an iron ingot stalls around block six in a free jet. Try a hopper at block nine, then build three duct rings around blocks two through four. A full clear or stained glass block directly beside the bore can replace one of the eight ducts in each ring. Leave the corners intact. Panes leave a gap.
 - **Divert the next item.** Aim a second fan across block seven from one block away. Put a hopper four blocks down that branch. Switch the side fan on to turn the next delivery into the branch. Opposing jets can cancel. Upward jets can also lift loose items.
 - **See what arrived.** Put a probe in the floor in tunnel mode to read airflow. Use a comparator on the receiving barrel to light a separate lamp while it holds cargo. Stop the fan mid-delivery, then restore power to send the same item on its way.
 
 The server applies the measured fan velocity to ordinary dropped items every two ticks. Stacks keep their normal pickup, merging and despawn rules. A solid obstruction or liquid stops the jet. The example uses a flat stone floor and the default fan speed. Slippery floors, a running throw or a full hopper can change where items stop.
+
+## Send a letter on the sea breeze
+
+[Watch seven letters cross the pier](examples/windward-cove/preview/crosswind.mp4) · [Play the Crosswind survival save](examples/windward-cove/Windward-Cove-Crosswind.zip) · [Building and test notes in Chinese](docs/phase2-wind-mail.md)
+
+![The two windcatchers, glass passage and sorting lamps on the pier](examples/windward-cove/preview/crosswind.png)
+
+Leave the levers off. The upper lamp predicts where the breeze will take the next letter. Press the stone button on the dropper and watch the paper cross the glass. A lower lamp means mail is in the barrel. Turn **both** roof grilles with an empty hand and send a reply. The rear lever enables automatic backup for eastbound paper. Try it with the grilles still reversed.
+
+1. Craft two windcatchers. Seal a horizontal **1×1 passage, 3–17 air blocks long**, including the two end cells. Use full cubes for its walls, floor, roof and end caps. Glass makes a good window. Duct blocks on the four inner faces reduce drag.
+2. Replace the first and last roof blocks with windcatchers. Clear the block above and in front of each grille. Face one into the breeze and the other downwind. Empty-hand use reverses a grille. Sneak-use turns it 90°. The passage can run across the wind.
+3. Replace the floor at each end with a hopper pointing into a barrel. Aim a dropper down through the middle of the roof. Use a wind meter on either grille for the pressure difference, flow and cargo class. Sneak-use adds the length, lining, passive flow and comparator signal.
+4. A comparator reading the receiving windcatcher gives **7** for light cargo or **15** for all items. The other end reads **0**. When the breeze cannot move paper, both read zero. A tunnel probe in the floor reads the combined speed, including any inward-facing fan in an end cap. The windcatcher signal ignores fan pressure so a standby circuit can switch off when the breeze returns.
+
+The new save uses natural weather and a simulated morning on this coastline. Windcatchers sample the existing server weather in any world. In a sheltered or calm spot, try a more exposed roof or use a powered fan. The server never requests chunks for a wind line. Keep the whole assembly loaded. Items waiting for wind can despawn.
+
+## Let a room breathe
+
+[Watch a skylight test](examples/windward-cove/preview/cabins.mp4) · [Try the three cabins](examples/windward-cove/Windward-Cove-Cabins.zip) · [Measurements and model limits](docs/phase2-room-air.md)
+
+![Three identical cabins with yellow, teal and blue pennants](examples/windward-cove/preview/cabins.png)
+
+Each cabin has one campfire. The yellow cabin is sealed. The teal one has opposite windows at the same height. The blue one has low windows and roof hatches. Both ventilated cabins have **four openings**. In the blue cabin, shut the door, keep the fire lit and close both hatches. Watch the air exchange rate fall and the temperature rise. Reopen them. Warm air can drive ventilation even on a calm day.
+
+- Hold the wind meter indoors to watch the room temperature, outdoor reference and air exchange rate. Sneak-use on the interior face of a wall for opening heights, directions and flow. Use the meter on a heated room exchanging at least 0.20 m³/s at more than 1°C above ambient to earn **A Breath of Fresh Air**.
+- Use full blocks for walls. Try fence gates for side windows and wooden trapdoors for roof hatches. A windcatcher mounted **above** a roof opening with the grille clear can help or oppose the draft. A tunnel probe in the sill of a monitored window can read its flow.
+- Replace a wall block with a room thermometer, dial facing outside and air immediately behind it. Use the dial to read the room. A comparator reads the positive temperature difference in 1.5°C steps, up to 15. A thermometer also saves the indoor temperature between sessions.
+- The server models a single well-mixed volume of 8–384 cells within 12 × 8 × 12 blocks, using loaded chunks only. Campfires and sunlit glass roofs provide heat. Body temperature is unchanged.
+
+## Ride the sea breeze at Windward Cove
+
+[Watch both flights and the archery trial](examples/windward-cove/preview/flight.mp4) · [Download the survival save](examples/windward-cove/Windward-Cove-Flight.zip) · [Measurements and limits](docs/phase4-flight.md)
+
+![Gliding past the headland towards the cyan and orange gates](examples/windward-cove/preview/flight.png)
+
+Use matching Phase 4 Core and Content builds. The save starts with elytra equipped and a wind meter in your off hand. Face straight ahead, sprint along the yellow lane and jump just before the edge. Press jump again as you start falling. Keep the cliff on your right. Aim for the striped pier beyond the orange gate. Try the same launch with an empty off hand.
+
+Walk through the gap to the blue lane. Stand on the central light and draw the bow fully. Aim at the white light **above** the target to allow for arrow drop. Check the shot through the spyglass. If the breeze pushes right, try the yellow mark to the left. A hit lights the lamps. Vanilla shot spread still applies.
+
+In any world with Content, **equip a wind meter in your off hand** to catch rising air with elytra or let ordinary arrows from a bow drift in crosswinds. Put it away for vanilla gliding and new shots. The meter never steers you. Sneak-use it outdoors in natural weather to check local lift and how the air feels. Heat and cold are informational.
+
+## Listen for rain at Windward Cove
+
+**Phase 6B · Rain on the Bay**
+
+[Watch the new playthrough with in-game sound](examples/windward-cove/preview/rain-on-the-bay.mp4) · [Play the survival save](examples/windward-cove/Windward-Cove-Rain-on-the-Bay.zip) · [Field notes and readings (中文)](docs/phase6b-weather.md)
+
+Walk three or four blocks toward the lighthouse. Watch the pennants as the breeze eases. Look for a streak of rain over the sea under the lower of two cloud layers. Listen for the shower before it reaches the pier, then step back under the copper eaves. Try the same shower under a spruce tree. Use the current Core and Content jars, enable Weather and Ambient sounds and turn shader packs off to see the extra geometry.
+
+### Original storm watch circuit
+
+[Watch the 53-second playthrough with sound](examples/windward-cove/preview/storm.mp4) · [Download the survival save](examples/windward-cove/Windward-Cove-Storm.zip) · [Circuit and measurements (中文)](docs/phase3-storm-watch.md)
+
+![The bell is ringing on the pier as a shower reaches the lighthouse](examples/windward-cove/preview/storm.png)
+
+Start a fresh copy with the matching Phase 3 Core and Content jars. The first lamp is already on. Look over the bell at the clouds above the lighthouse. When the bell rings and the second lamp lights up, walk out to the end of the pier. Keep the wind meter in hand. Back up under the copper roof and listen again.
+
+The save resumes the two-layer atmosphere on day four, before a shower. Daylight keeps advancing. Timing depends on the world and the players. In any world running `/aero weather natural`, a comparator behind a wind vane reads **5** for high cloud water, **10** for precipitation in a neighbouring column and **15** for local precipitation. The highest applicable signal wins. **0** means no signal or no natural field. Heavy cloud alone can clear without rain.
+
+**Phase 6A preview.** In natural weather, evaporating rain can send cool air ahead of a shower. Watch the pennant and compare the wind meter with the bell. An opposing breeze can weaken or turn before the first drops reach you. The original video shows the Phase 3 timing. [Cold pool trials and replay instructions (中文)](docs/phase6a-cold-pools.md)
+
+Back up existing worlds before testing. The preview reads older weather saves and writes updated atmosphere and region files. Use a separate copy if you plan to go back.
+
+## Grow wheat in a seaside greenhouse
+
+[Watch the windows open](examples/windward-cove/preview/greenhouse.mp4) · [Try the two greenhouses](examples/windward-cove/Windward-Cove-Greenhouse.zip) · [Wiring and measurements (中文)](docs/phase2-greenhouse.md)
+
+![Two glasshouses on the pier with orange and green paths](examples/windward-cove/preview/greenhouse.png)
+
+Both beds start with 30 wheat plants and no campfires. Leave the orange lever alone until the wind meter reports overheating. Watch the green house open its own low vent. Then pull the orange lever, step inside and shut the door. Look for green sparkles when a plant gains an extra growth stage.
+
+- Plant wheat, carrots, potatoes or beetroots on moist farmland. Leave air above each plant up to a single layer of clear or stained glass blocks with open sky above. Place a room thermometer in the wall. Sunlight warms the room. Shading the roof cuts both heat and light.
+- At **18–28°C** with enough sun, eligible plants share a growth counter. At clear noon, 30 young plants earn one extra growth stage for one plant about every four seconds. Extra thermometers do not multiply the effect. Ordinary growth continues outside the temperature range. Setting random tick speed to zero also stops the bonus.
+- Sneak-use the thermometer with an empty hand to toggle thermostat mode. Its comparator turns on at **27°C** and off at **20°C**. Wire it to a low fence gate and leave a high outlet open. The default mode still measures the indoor–outdoor temperature difference.
+- Use a wind meter in a ventilated greenhouse with active bonus growth, no lit campfire and at least 0.20 m³/s of air exchange to earn **A Growing Breeze**. Sneak-use on the dial for roof exposure, heat input, plant count and ventilation details.
 
 ## Survival recipes
 
@@ -69,10 +150,18 @@ Picking up the ingredient in the second column unlocks the recipe in the craftin
 | Meteorological map | Wind meter | Wind meter in the centre, eight sheets of paper around it |
 | Fan | Redstone dust | Redstone dust in the centre, iron ingots above and below, any planks on either side |
 | 8 ducts | Copper ingot | Four copper ingots, one on each side of an empty centre |
+| 2 windcatchers | Duct | Three copper ingots in a row, a duct under each outer ingot |
+| Room thermometer | Glass | Copper, glass, copper in one row and copper, redstone dust, copper below |
 | Wind turbine probe | Redstone torch | One redstone torch centred above a row of three copper ingots |
 | Wind vane | Feather | A feather followed by two iron nuggets in a row, with a stick under the middle nugget |
 
 ## Your first sail
+
+**Phase 6C · There and back**
+
+[Try Eastbound or Crossing](examples/round-trip/README.md) · [Watch both runs](examples/round-trip/there-and-back.mp4) · [Read the field notes](docs/phase6c-sailing.md)
+
+Sail from the red flag to the cyan flag, take the paper from the barrel and bring it home. Before you leave, open the meteorological map at sea level and click the other landing’s cell. Read **Out** and **Back** together. Both describe the wind right now. A dashed section marks a possible lull. Check the shore with a wind meter and take another reading before returning.
 
 Place a sailboat on open water and board it. Tap **W** to hoist the sail, then let go and steer with **A/D**. The top-left arrow points downwind, with the bow always up. Use it to pick a course. The yellow pennant shows the wind you feel as the boat moves, so it can point a different way as you pick up speed. Try putting the arrow across the dial for a fast reach. Sail 20 blocks under wind power in one leg to earn *Catch the Wind*.
 
@@ -107,7 +196,7 @@ These two peaceful survival saves use the **Phase 1 preview** of Core and Conten
 * **Twin chimneys.** Use the meter on the red target under each opening. Press the button on the tall chimney with an empty hand and step back. Look for a copper ingot in the glass shaft. A horizontal fan at the rim sends it into a hopper. The lamp under the upper deck lights when the barrel receives cargo. Block the intake and compare the readings.
 * **Ridge.** Use the meter outdoors by the flag, then inside the cabin. Watch the smoke, pennant and vane as the day progresses. A roof and solid walls can shelter the meter even when the weather map shows wind in the area.
 
-In any world with Content installed, use a wind meter on a campfire for instructions. Leave a 1×1 shaft above a lit campfire. Enclose it with full blocks for 3–16 courses. Leave one side inlet in the first course, with two clear blocks extending out from the shaft. Leave the top open. Place a probe directly below the inlet and sneak-use it with an empty hand to select tunnel mode. The chimney works in calm weather. It lifts dropped items when the updraft is strong enough. It does not set the outdoor wind.
+With Content installed, use a wind meter on an outdoor campfire for instructions. Leave a 1×1 shaft above a lit campfire. Enclose it with full blocks for 3–16 courses. Leave one side inlet in the first course, with two clear blocks extending out from the shaft. Leave the top open. Place a probe directly below the inlet and sneak-use it with an empty hand to select tunnel mode. The chimney works in calm weather. It lifts dropped items when the updraft is strong enough. It does not set the outdoor wind.
 
 ## Sail the mail route
 
@@ -117,7 +206,7 @@ In any world with Content installed, use a wind meter on a campfire for instruct
 
 Install the matching 0.3 preview Core and Content jars. Extract the save into `saves`. The map is in 1.21.1 format. Use a separate copy for 1.21.11. This peaceful survival world starts with a boat, a wind meter, a weather map and a shipment of copper. Daylight advances. The save includes the late morning breeze, computed on this map from still air at sunrise to tick 5500.
 
-1. Use the weather map while looking into open air. Arrows point downwind. Pick a cell southeast of the gold dot for the heading, approximate distance between cell centres and the lowest sampled wind speed along the straight line at the selected altitude. A warning flags weak or opposing winds. This is a snapshot. Check shallows and local shelter in person. Keys **1–5** switch fields, **− / +** change scale and **Page Up / Page Down** change altitude.
+1. Use the weather map while looking into open air. Arrows point downwind. At sea level, pick a cell southeast of the gold dot to see the approximate distance between cell centres and the current wind for both directions. Page up to inspect winds aloft. Sailing advice returns when you come back to sea level. Check shallows and local shelter in person. Keys **1–5** switch fields, **− / +** change scale and **Page Up / Page Down** change altitude.
 2. Launch at the pier. Follow the **yellow** pairs to the copper roof at **X 108, Z 76**. In light air, hold W to paddle. Put one copper ingot in the left barrel and take the amethyst receipt from the right. Retrieve the copper to reset the circuit. The comparator detects any item.
 3. Sail home. At the workshop east of the cottage (**X 10, Z −7**), put the receipt in the high intake barrel, turn on the main fan and press the button. Leave the side fan off and watch the blue destination lamp.
 

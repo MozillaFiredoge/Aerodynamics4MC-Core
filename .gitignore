@@ -55,3 +55,5 @@ bin/
 !.idea/runConfigurations/Run_Active_Server.xml
 
 versions/
+### Python test and world-generation tools ###
+__pycache__/

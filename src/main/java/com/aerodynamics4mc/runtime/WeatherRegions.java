@@ -23,7 +23,7 @@ import static com.aerodynamics4mc.runtime.SurfaceSurvey.key;
  */
 final class WeatherRegions {
     private static final int MAGIC = 0x41345247; // A4RG
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static final int SIDE = 2048;
     static final int MAX_PAGES = 64;
     private final Path directory;
@@ -161,7 +161,8 @@ final class WeatherRegions {
         // verifies the gzip checksum before exposing any part of this page.
         try (var stream = Files.newInputStream(path);
              var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(stream)))) {
-            if (in.readInt()!=MAGIC || in.readInt()!=VERSION || in.readLong()!=seed || !dimension.equals(in.readUTF())
+            int magic = in.readInt(), version = in.readInt();
+            if (magic!=MAGIC || version<1 || version>VERSION || in.readLong()!=seed || !dimension.equals(in.readUTF())
                     || in.readInt()!=x || in.readInt()!=z) throw new IOException("Invalid region header");
             int n = count(in,16);
             for (int i=0;i<n;i++) {
@@ -173,8 +174,8 @@ final class WeatherRegions {
                 var tile = new SurfaceSurvey.Tile((int)(id>>32),(int)id,samples,height,wet,snow,rock);
                 if (page.tiles.put(id,tile)!=null) throw new IOException("Duplicate measurement");
             }
-            readAir(in,page,MESOSCALE_MET_CELL_SIZE_BLOCKS);
-            readAir(in,page,BACKGROUND_MET_CELL_SIZE_BLOCKS);
+            readAir(in,page,MESOSCALE_MET_CELL_SIZE_BLOCKS,version>=2);
+            readAir(in,page,BACKGROUND_MET_CELL_SIZE_BLOCKS,version>=2);
             if (in.read()!=-1) throw new IOException("Unexpected region data");
             return page;
         } catch (IOException ex) {
@@ -184,11 +185,11 @@ final class WeatherRegions {
         }
     }
 
-    private static void readAir(DataInputStream in, Page page, int spacing) throws IOException {
+    private static void readAir(DataInputStream in, Page page, int spacing, boolean withPool) throws IOException {
         int n = count(in,spacing);
         for (int i=0;i<n;i++) {
             long id = coordinate(in,page,spacing);
-            if (page.air(spacing).put(id,MoistAtmosphere.ColumnState.read(in))!=null)
+            if (page.air(spacing).put(id,MoistAtmosphere.ColumnState.read(in,withPool))!=null)
                 throw new IOException("Duplicate weather column");
         }
     }

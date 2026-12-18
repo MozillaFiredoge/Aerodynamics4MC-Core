@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_glass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "minecraft:glass" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:room_gauge" }
+    }
+  },
+  "requirements": [["has_glass", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:room_gauge"] }
+}

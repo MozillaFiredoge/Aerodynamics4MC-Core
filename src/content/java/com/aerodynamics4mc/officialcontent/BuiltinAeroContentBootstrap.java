@@ -5,6 +5,7 @@ import com.aerodynamics4mc.block.ChimneyDraft;
 import com.aerodynamics4mc.block.FanBlock;
 import com.aerodynamics4mc.block.FanBlockEntity;
 import com.aerodynamics4mc.block.ModBlocks;
+import com.aerodynamics4mc.block.RoomClimate;
 import com.aerodynamics4mc.content.AeroContentBootstrap;
 import com.aerodynamics4mc.content.AeroContentContext;
 import com.aerodynamics4mc.particle.ModParticles;
@@ -35,10 +36,13 @@ public final class BuiltinAeroContentBootstrap implements AeroContentBootstrap {
 		if (behaviorProviderRegistered) {
 			return;
 		}
+		com.aerodynamics4mc.content.ItemAir.register(com.aerodynamics4mc.block.DropAir::new);
+		com.aerodynamics4mc.content.ArrowFlight.register(com.aerodynamics4mc.vehicle.FlightAir::shot);
 		AeroBlockBehaviors.register(new AeroBlockBehaviors.Provider() {
 			@Override
 			public void onCampfireTick(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos) {
 				ChimneyDraft.tick(world,pos);
+				RoomClimate.tick(world, pos);
 			}
 
 			@Override
@@ -66,7 +70,11 @@ public final class BuiltinAeroContentBootstrap implements AeroContentBootstrap {
 
 	private static void registerFabric() {
 		//? fabric {
-		/*var type = com.aerodynamics4mc.vehicle.SailControl.TYPE;
+		/*net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(
+				com.aerodynamics4mc.vehicle.GlideSample.TYPE, com.aerodynamics4mc.vehicle.GlideSample.CODEC);
+		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(
+				com.aerodynamics4mc.block.DropAirSample.TYPE, com.aerodynamics4mc.block.DropAirSample.CODEC);
+		var type = com.aerodynamics4mc.vehicle.SailControl.TYPE;
 		net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S().register(type, com.aerodynamics4mc.vehicle.SailControl.CODEC);
 		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(type,
 				(control, context) -> context.server().execute(() -> control.handle(context.player())));

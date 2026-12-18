@@ -86,6 +86,7 @@ public final class AeroVisualizer {
     private long clientTickCounter;
     // Only the presentation path needs history. Never chain packets or delay API samples.
     private CoarseWindField latestWind;
+    private WeatherView.Passage passage = WeatherView.Passage.STILL;
     private CoarseWindField previousWind;
 
     void onRuntimeState(AeroFlowState state) {
@@ -322,14 +323,40 @@ public final class AeroVisualizer {
         coarseWindFields.put(key, incoming);
         previousWind = latestWind;
         latestWind = incoming;
+        passage = WeatherView.Passage.STILL;
+        // The anchor stays fixed for the entire transition, even while
+        // walking or turning. A new footprint has no incoming edge to infer.
+        Vec3 centre = incoming.regionBox().getCenter();
+        if (previousWind != null && previousWind.dimensionId().equals(incoming.dimensionId())
+                && previousWind.regionBox().contains(centre)
+                && incoming.serverTick() > previousWind.serverTick()
+                && incoming.serverTick() - previousWind.serverTick() <= 40) {
+            passage = WeatherView.Passage.between(centre,
+                    ClientWindEnvironment.Flow.from(previousWind.sampleFlowTrilinear(centre)).velocity(),
+                    ClientWindEnvironment.Flow.from(incoming.sampleFlowTrilinear(centre)).velocity());
+        }
     }
 
     private void clearCoarseWind() {
         coarseWindFields.clear();
         previousWind = latestWind = null;
+        passage = WeatherView.Passage.STILL;
     }
 
     ClientWindEnvironment.Flow presentationFlow(Identifier dimensionId, Vec3 position, SamplePolicy policy) {
+        return presentationFlow(dimensionId, position, policy, false);
+    }
+
+    ClientWindEnvironment.Flow sceneryFlow(Identifier dimensionId, Vec3 position, SamplePolicy policy) {
+        return presentationFlow(dimensionId, position, policy, true);
+    }
+
+    boolean passingWind() {
+        return latestWind != null && passage.contrast() > 0 && clientTickCounter - latestWind.lastUpdatedTick() < 20;
+    }
+
+    private ClientWindEnvironment.Flow presentationFlow(Identifier dimensionId, Vec3 position,
+                                                          SamplePolicy policy, boolean spatial) {
         AeroWindSample sample = sampleFlow(dimensionId, position, policy);
         if (sample.level() != AeroWindSample.Level.L1) {
             return ClientWindEnvironment.Flow.from(sample);
@@ -348,12 +375,16 @@ public final class AeroVisualizer {
         }
         long interval = latestWind.serverTick() - previousWind.serverTick();
         long age = clientTickCounter - latestWind.lastUpdatedTick();
-        if (interval <= 0 || interval > 40 || age >= Math.min(interval, 20)) {
+        // A weather refresh may follow a redundant heartbeat by only four
+        // ticks. Keep enough time for a spatial response before the next one.
+        long duration = spatial && passage.contrast() > 0 ? 20 : Math.min(interval, 20);
+        if (interval <= 0 || interval > 40 || age < 0 || age >= duration) {
             return current;
         }
         // Sample both grids in world coordinates, including when the player crosses a cell boundary.
         var prior = ClientWindEnvironment.Flow.from(previousWind.sampleFlowTrilinear(position));
-        return prior.lerp(current, age / (double) Math.min(interval, 20));
+        double progress = age / (double) duration;
+        return prior.lerp(current, spatial ? passage.progress(position, progress) : progress);
     }
 
     void onFlowAnalysis(AeroFlowAnalysisPacket packet) {

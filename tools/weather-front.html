@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>冷池与阵风锋 · Aerodynamics4MC</title>
+<style>
+:root{color-scheme:light dark;--paper:#f6f6f0;--ink:#172c32;--soft:#50666b;--line:#cdd5d1;--sea:#225e68;
+  --land:#52694f;--pool:#75fcf5;--drop:#ffcd69;--arrow:#fff;--air:#00786f;--rain:#a04a06;--dot:#f26e68}
+@media(prefers-color-scheme:dark){:root{--paper:#101b21;--ink:#eef3f1;--soft:#a9bdbf;--line:#35494c;
+  --land:#475f48;--sea:#1d5661;--pool:#5cf3f6;--drop:#ffdb90;--arrow:#f2ffff;--air:#62e3d9;--rain:#ffc278;--dot:#fd7670}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{width:min(1140px,100%);margin:auto;padding:clamp(14px,3vw,42px)}
+header,.row,nav,.key{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px} h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,32px);letter-spacing:.04em}h2{font-size:18px}
+small,.note{font-size:13px;color:var(--soft)}
+.brand{font:600 12px monospace;color:var(--air);letter-spacing:.13em;margin-bottom:5px}
+section{display:grid;grid-template-columns:1.12fr 1fr;gap:clamp(18px,3vw,42px)}
+section>*{min-width:0}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:transparent;
+  padding:8px 14px;min-height:44px;max-width:100%}
+select,option{background:var(--paper)}button:hover{border-color:var(--air)}
+button#play{background:var(--ink);color:var(--paper);border:0;min-width:72px}
+canvas{display:block;width:100%}#map{aspect-ratio:1;cursor:crosshair}
+#mapBox{background:var(--sea);border-radius:9px;overflow:hidden}
+.key{font-size:13px;gap:6px 12px;color:var(--arrow);padding:9px 14px;background:color-mix(in srgb,var(--sea) 56%,#000)}
+#clock{font-size:17px;font-weight:600}
+nav{flex-wrap:nowrap;gap:10px;margin:14px 0}input{min-width:0;flex:1;accent-color:var(--air);height:32px}
+#station{padding:18px 0 10px;border-top:1px solid var(--line)}
+#station p{margin-top:4px}
+.strip{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 16px;font-size:14px}
+.strip b{font-size:21px;font-weight:600}
+.cold{color:var(--air)}.wet{color:var(--rain)}
+.plot{height:105px;cursor:crosshair;margin:0 0 12px}
+footer{margin-top:14px;border-top:1px solid var(--line);padding:12px 0}
+@media(max-width:760px){section{grid-template-columns:1fr;gap:13px}header{margin-bottom:12px}.strip b{font-size:18px}
+  #station{padding-top:12px}.key{padding:8px 10px}.brand{font-size:11px}}
+</style>
+<main>
+<header>
+  <div><div class="brand">AERODYNAMICS4MC / PHASE 6A</div><h1>冷池与阵风锋</h1></div>
+  <select id="site" aria-label="试验地点"></select>
+</header>
+<section>
+  <div>
+    <div id="mapBox">
+      <canvas id="map" aria-label="近地面风场与降雨分布，北朝上。点击可选观测点，也可用方向键移动"></canvas>
+      <div class="key">
+        <span>↗ 地面风</span><span style="color:var(--pool)">■ 冷池降温</span>
+        <span style="color:var(--drop)">● 降雨</span><span>北 ↑</span>
+      </div>
+    </div>
+    <p class="note" id="scale"></p>
+  </div>
+  <div>
+    <div class="row"><span id="clock"></span><small id="ticks"></small></div>
+    <nav><button id="play">播放</button><input id="time" aria-label="回放进度" type="range" min="0" value="0"><button id="jump">定位</button></nav>
+    <div id="station">
+      <div class="row"><h2 id="coords"></h2><small id="ground"></small></div>
+      <p class="note" id="description" aria-live="polite"></p>
+    </div>
+    <div class="strip"><span>地面风 <b id="wind"></b> m/s</span>
+      <span class="cold">外流 <b id="gust"></b> m/s</span></div>
+    <canvas id="flow" class="plot" aria-label="观测点地面风速实线与冷池外流速度虚线"></canvas>
+    <div class="strip"><span class="wet">降雨 <b id="rate"></b> mm/h</span>
+      <span>冷池降温 <b id="deficit"></b> K</span></div>
+    <canvas id="rain" class="plot" aria-label="观测点降雨量随时间变化，虚线为报雨器本地降雨阈值"></canvas>
+    <p class="note">实线为地面合风，青色虚线为冷池外流的大小。两股风相遇时可能互相抵消。降雨图虚线对应报雨器的本地降雨阈值 0.085 mm/h。</p>
+  </div>
+</section>
+<footer class="note" id="about"></footer>
+</main>
+<script>
+"use strict";
+const cases = __RECORDINGS__;
+const el = id => document.getElementById(id);
+const site = el("site"), time = el("time"), map = el("map"), play = el("play");
+const set = (id, msg) => el(id).textContent = msg;
+const color = name => getComputedStyle(document.documentElement).getPropertyValue("--"+name).trim();
+const fixed = n => n.toFixed(2), clip = (v, n) => Math.max(0, Math.min(v, n-1));
+let record, bytes, point, timer;
+function sample(t,i) {
+    const p = (t*record.n*record.n+i)*10;
+    return [bytes.getInt16(p,true)/100, bytes.getInt16(p+2,true)/100,
+        bytes.getUint16(p+4,true)/1000, bytes.getUint16(p+6,true)/100, bytes.getUint16(p+8,true)/100];
+}
+function canvas(node) {
+    const {width:w,height:h} = node.getBoundingClientRect(), ratio = devicePixelRatio || 1;
+    node.width = Math.round(w*ratio);
+    node.height = Math.round(h*ratio);
+    const g = node.getContext("2d");
+    g.scale(node.width / w,node.height / h);
+    return [g,w,h];
+}
+function drawMap(t) {
+    const [g,w] = canvas(map), n = record.n, d = w/n;
+    const land = color("land"), sea = color("sea"), pool = color("pool"), drop = color("drop");
+    const arrow = color("arrow"), mark = color("dot");
+    g.lineCap="round";
+    for (let i=0; i<n*n; ++i) {
+        const [u,v,r,c] = sample(t,i), x = Math.floor(i/n)*d, y = i%n*d;
+        const [height,water] = record.ground[i];
+        const tile = fill => {g.fillStyle=fill; g.fillRect(x,y,d+.4,d+.4);};
+        tile(land);
+        g.globalAlpha = water/100;
+        tile(sea);
+        g.globalAlpha = Math.max(0, Math.min(.20,(height-55)/270));
+        tile(arrow);
+        g.globalAlpha = .68*Math.min(1,Math.sqrt(c/4));
+        tile(pool);
+        g.globalAlpha = 1;
+        if (r>=.01) {
+            g.fillStyle=drop;
+            g.beginPath();g.arc(x+d*.73,y+d*.25,d*(.08+.17*Math.min(1,Math.sqrt(r))),0,2*Math.PI);g.fill();
+        }
+        const speed = Math.hypot(u,v);
+        if (speed>.04) {
+            g.save();g.translate(x+.48*d,y+.54*d);g.rotate(Math.atan2(v,u));
+            const len=d*(.21+.57*Math.min(speed/3,1)), tip=.52*len;
+            g.beginPath();g.moveTo(-.48*len,0);g.lineTo(tip,0);
+            for(const sign of [-1,1]){g.moveTo(tip,0);g.lineTo(tip-.21*len,sign*.19*len);}
+            g.strokeStyle="rgba(0,20,24,.50)";g.lineWidth=Math.max(2,d*.15);g.stroke();
+            g.strokeStyle=arrow;g.lineWidth=Math.max(.9,d*.072);g.stroke();g.restore();
+        }
+    }
+    const x=Math.floor(point/n)*d,y=point%n*d;
+    g.strokeStyle=arrow;g.lineWidth=4;g.strokeRect(x,y,d,d);
+    g.strokeStyle=mark;g.lineWidth=2.5;g.strokeRect(x,y,d,d);
+}
+const tick = t => (record.start+t)*record.step;
+function clock(t) {
+    const minutes = (Math.floor(tick(t)*60/1000)+360)%1440;
+    return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
+}
+function series(id, t, data, wet) {
+    const [g,w,h] = canvas(el(id)), end=data.length-1;
+    const labels = color("soft"), edge = color("line"), ink = color("ink"), air = color("air"), rain = color("rain");
+    const ceiling = wet ? Math.max(.1,Math.ceil(Math.max(...data.map(d=>d[2]))*10)/10)
+        : Math.max(.5, Math.ceil(Math.max(...data.flatMap(d=>d.slice(0,2)))*2)/2);
+    const x = i => 34+(w-42)*i/end, y = v => h-23-(h-33)*v/ceiling;
+    g.font="12px system-ui";g.fillStyle=labels;
+    const line=(x0,y0,x1,y1,c) => {g.strokeStyle=c;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();};
+    for (const v of [0,ceiling]) {
+        line(x(0),y(v),x(end),y(v),edge);g.fillText(String(v),0,y(v)+4);
+    }
+    for(const i of [0,Math.floor(end/2),end]){
+        g.textAlign=i===0?"left":i===end?"right":"center";g.fillText(clock(i),x(i),h-4);
+    }
+    if(wet){g.setLineDash([2,4]);line(x(0),y(.085),x(end),y(.085),labels);}
+    for(const k of wet?[2]:[0,1]){
+        g.setLineDash(k===1?[5,3]:[]);g.beginPath();
+        data.forEach((d,i)=>g.lineTo(x(i),y(d[k])));
+        g.lineWidth=2;g.strokeStyle=[ink,air,rain][k];g.stroke();
+        g.setLineDash([]);g.beginPath();g.arc(x(t),y(data[t][k]),3.5,0,2*Math.PI);
+        g.fillStyle=g.strokeStyle;g.fill();
+    }
+    g.lineWidth=1;line(x(t),3,x(t),h-19,color("dot"));
+}
+function render() {
+    const t = Number(time.value), data = [];
+    for(let f=0;f<record.count;f++){
+        const [u,v,r,_,s]=sample(f,point);data.push([Math.hypot(u,v),s,r]);
+    }
+    const [wind,gust,rain]=data[t], n=record.n, dx=record.spacing;
+    const pos=(base,i)=>(base+i-Math.floor(n/2)+.5)*dx;
+    const [height,water]=record.ground[point];
+    set("coords","X "+pos(record.x,Math.floor(point/n))+"   Z "+pos(record.z,point%n));
+    set("ground",height+" m  ·  水面 "+water+"%");
+    set("description",point===record.station?record.reason:"自选观测点 · 点「定位」返回默认位置");
+    set("wind",fixed(wind));set("gust",fixed(gust));set("rate",rain.toFixed(3));set("deficit",fixed(sample(t,point)[3]));
+    set("clock","第 "+(Math.floor(tick(t)/24000)+1)+" 天  "+clock(t));
+    set("ticks",tick(t)+" ticks");
+    drawMap(t);series("flow",t,data,false);series("rain",t,data,true);
+}
+function stop() {clearInterval(timer);timer=null;play.textContent="播放";}
+function jump() {stop();point=record.station;time.value=record.index;render();}
+function load() {
+    record=cases[site.selectedIndex];
+    bytes=new DataView(Uint8Array.from(atob(record.data),s=>s.charCodeAt(0)).buffer);
+    time.max=record.count-1;
+    set("scale",record.n+" × "+record.n+" 格 · 每格 "+record.spacing+" m · 点地图或用方向键换观测点");
+    set("about",record.days+" 个游戏日的静风起算试验，截取 "+record.count+" 帧，每帧 "+record.step
+        +" tick。剔除嵌套边界。青色随近地层相对整层空气的估算温差加深，金色圆点标出 ≥ 0.01 mm/h 的降水。箭头指向空气流去的方向。");
+    jump();
+}
+cases.forEach(s=>site.add(new Option(s.name)));
+site.onchange=load;
+el("jump").onclick=jump;
+play.onclick=()=>{
+    if(timer){stop();return;}
+    if(time.value===time.max)time.value=0;
+    play.textContent="暂停";
+    timer=setInterval(()=>{time.stepUp();render();if(time.value===time.max)stop();},260);
+};
+time.oninput=()=>{stop();render();};
+map.onclick=e=>{
+    const n=record.n,d=map.clientWidth/n;
+    point=n*clip(Math.floor(e.offsetX/d),n)+clip(Math.floor(e.offsetY/d),n);render();
+};
+document.addEventListener("keydown",e=>{
+    if(["INPUT","SELECT"].includes(e.target.tagName))return;
+    const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(!delta)return;
+    e.preventDefault();
+    const n=record.n;
+    point=n*clip(Math.floor(point/n)+delta[0],n)+clip(point%n+delta[1],n);render();
+});
+for(const node of document.querySelectorAll(".plot"))node.onclick=e=>{
+    stop();time.value=Math.round((e.offsetX-34)/(node.clientWidth-42)*(record.count-1));render();
+};
+window.addEventListener("resize",render);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+load();
+document.body.dataset.ready="yes";
+</script>
+</html>

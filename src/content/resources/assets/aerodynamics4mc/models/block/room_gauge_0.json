@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/sea_lantern"
+  },
+  "elements": [
+    {"from": [5, 2, -0.65], "to": [11, 4, -0.55], "faces": {"down": {"texture": "#particle"}, "up": {"texture": "#particle"}, "north": {"texture": "#particle"}, "south": {"texture": "#particle"}, "east": {"texture": "#particle"}, "west": {"texture": "#particle"}}}
+  ]
+}

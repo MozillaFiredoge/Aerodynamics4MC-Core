@@ -2,6 +2,7 @@ package com.aerodynamics4mc.block;
 
 import com.aerodynamics4mc.api.GameplayWindSample;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
+import com.aerodynamics4mc.runtime.StormWatch;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,24 @@ public class WindVaneBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) { return true; }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos
+            /*? >=1.21.11 {*/, Direction direction/*?}*/) {
+        return level.getBlockEntity(pos) instanceof WindVaneBlockEntity vane && vane.watch() != null
+                ? vane.watch().signal() : 0;
+    }
+
+    static void showWatch(Player player, StormWatch watch) {
+        if (watch == null) return;
+        player.displayClientMessage(Component.translatable("message.aerodynamics4mc.watch.reading",
+                Component.translatable("message.aerodynamics4mc.watch." + watch.stage().name().toLowerCase(Locale.ROOT)),
+                format(watch.cloudMm()), format(watch.rainMmHour()), format(watch.nearbyMmHour()), watch.signal())
+                .withStyle(ChatFormatting.GOLD), false);
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player.getMainHandItem().getItem() instanceof WindMeterItem) {
             return InteractionResult.PASS;
@@ -93,6 +112,7 @@ public class WindVaneBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         vane.sampleNow(serverWorld, state);
+        showWatch(player, vane.watch());
         if (!vane.hasSample()) {
             player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_vane.no_flow").withStyle(ChatFormatting.GRAY), false);
             return InteractionResult.SUCCESS;

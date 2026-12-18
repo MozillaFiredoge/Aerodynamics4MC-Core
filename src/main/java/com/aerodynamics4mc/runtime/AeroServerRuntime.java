@@ -841,6 +841,12 @@ public final class AeroServerRuntime {
 		}
 	}
 
+	/** An exposed drop needs the same wall and roof test in classic weather too. */
+	public static GameplayWindSample sampleExposedWind(ServerLevel world, BlockPos pos) {
+		var wind = INSTANCE.sampleGameplayWind(world.dimension(), pos, SamplePolicy.SERVER_COARSE_ONLY);
+		return NaturalExposure.apply(world, pos, wind);
+	}
+
 	private GameplayWindSample gameplayAt(Level level, BlockPos pos, SamplePolicy policy) {
 		if (!(level instanceof ServerLevel server)) return GameplayWindSample.ZERO;
 		GameplayWindSample wind;
@@ -6229,6 +6235,12 @@ public final class AeroServerRuntime {
 
 	private AeroWindSample sampleCoarseWindLocked(ResourceKey<Level> worldKey, BlockPos probePos) {
         return com.aerodynamics4mc.api.AeroWindLimits.limitWeatherSample(sampleCoarseWindUnchecked(worldKey,probePos));
+    }
+
+    /** Read one immutable, already published L1 region. No chunk or sky queries. */
+    public static StormWatch stormWatchAt(ServerLevel level, BlockPos pos) {
+        var grid = mesoscaleMetGrids.get(level.dimension());
+        return grid == null ? null : StormWatch.read(grid.weatherFrame(pos), pos);
     }
 
     /** Point-in-time instrument data from the same publication as the gameplay wind. */

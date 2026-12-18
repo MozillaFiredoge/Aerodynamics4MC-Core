@@ -1,11 +1,16 @@
 package com.aerodynamics4mc.block;
 
+import com.aerodynamics4mc.ModTemplate;
 import com.aerodynamics4mc.runtime.AeroServerRuntime;
 import com.aerodynamics4mc.runtime.FanAirflow;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,7 +18,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class FanBlockEntity extends BlockEntity {
-    private static final double SLIDE_SPEED = 1.25; // m/s over a solid floor
+    private static final TagKey<Item> LIGHT_CARGO = TagKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "light_cargo"));
     private static final double LIFT_SPEED = 2.50; // m/s to balance gravity
 
     private int rotorTicks;
@@ -47,17 +53,24 @@ public class FanBlockEntity extends BlockEntity {
             BlockPos cell = BlockPos.containing(center);
             if (!cell.equals(previous)) {
                 previous = cell;
-                flow = FanAirflow.transportVelocity(world, cell, pos);
+                // A paired line adds the fan head to the wind pressure once, at its owning hood.
+                flow = WindLine.at(world, cell) == null ? FanAirflow.transportVelocity(world, cell, pos) : Vec3.ZERO;
             }
             if (flow.lengthSqr() > 0) blow(item, flow);
         }
     }
 
     static void blow(ItemEntity item, Vec3 flow) {
+        if (flow.lengthSqr() == 0) return;
+        if (applyFlow(item, flow)) DropAir.jet(item, flow);
+    }
+
+    static boolean applyFlow(ItemEntity item, Vec3 flow) {
         Vec3 velocity = item.getDeltaMovement();
         double horizontal = flow.horizontalDistance();
         double dx = 0, dy = 0, dz = 0;
-        if (horizontal > 0 && (!item.onGround() || horizontal >= SLIDE_SPEED)) {
+        double slide = item.getItem().is(LIGHT_CARGO) ? WindPressure.LIGHT_SLIDE : WindPressure.SLIDE;
+        if (horizontal > 0 && (!item.onGround() || horizontal >= slide)) {
             double scale = Math.min(0.095, 0.38 / horizontal);
             dx = (flow.x * scale - velocity.x) * 0.72;
             dz = (flow.z * scale - velocity.z) * 0.72;
@@ -68,6 +81,8 @@ public class FanBlockEntity extends BlockEntity {
             dy = 0.08 * flow.y / LIFT_SPEED - (velocity.y - 0.02) * 0.30;
             dy = Math.clamp(dy, -0.16, 0.16);
         }
-        if (dx != 0 || dy != 0 || dz != 0) item.push(dx, dy, dz);
+        if (dx == 0 && dy == 0 && dz == 0) return false;
+        item.setDeltaMovement(velocity.add(dx, dy, dz));
+        return true;
     }
 }

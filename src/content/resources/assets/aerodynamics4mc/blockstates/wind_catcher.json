@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "facing=north,stage=0": {
+      "model": "aerodynamics4mc:block/wind_catcher",
+      "y": 0
+    },
+    "facing=north,stage=1": {
+      "model": "aerodynamics4mc:block/wind_catcher_light",
+      "y": 0
+    },
+    "facing=north,stage=2": {
+      "model": "aerodynamics4mc:block/wind_catcher_full",
+      "y": 0
+    },
+    "facing=east,stage=0": {
+      "model": "aerodynamics4mc:block/wind_catcher",
+      "y": 90
+    },
+    "facing=east,stage=1": {
+      "model": "aerodynamics4mc:block/wind_catcher_light",
+      "y": 90
+    },
+    "facing=east,stage=2": {
+      "model": "aerodynamics4mc:block/wind_catcher_full",
+      "y": 90
+    },
+    "facing=south,stage=0": {
+      "model": "aerodynamics4mc:block/wind_catcher",
+      "y": 180
+    },
+    "facing=south,stage=1": {
+      "model": "aerodynamics4mc:block/wind_catcher_light",
+      "y": 180
+    },
+    "facing=south,stage=2": {
+      "model": "aerodynamics4mc:block/wind_catcher_full",
+      "y": 180
+    },
+    "facing=west,stage=0": {
+      "model": "aerodynamics4mc:block/wind_catcher",
+      "y": 270
+    },
+    "facing=west,stage=1": {
+      "model": "aerodynamics4mc:block/wind_catcher_light",
+      "y": 270
+    },
+    "facing=west,stage=2": {
+      "model": "aerodynamics4mc:block/wind_catcher_full",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/light_blue_concrete"
+  },
+  "elements": [
+    {"from": [6, 4, -0.65], "to": [10, 5.9, -0.55], "faces": {"down": {"texture": "#particle"}, "up": {"texture": "#particle"}, "north": {"texture": "#particle"}, "south": {"texture": "#particle"}, "east": {"texture": "#particle"}, "west": {"texture": "#particle"}}}
+  ]
+}

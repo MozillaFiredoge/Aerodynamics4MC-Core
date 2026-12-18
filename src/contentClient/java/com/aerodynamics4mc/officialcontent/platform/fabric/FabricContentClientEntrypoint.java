@@ -23,6 +23,12 @@ import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 public final class FabricContentClientEntrypoint implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				com.aerodynamics4mc.block.DropAirSample.TYPE,
+				(drop, context) -> context.client().execute(() -> drop.receive(context.player())));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+				com.aerodynamics4mc.vehicle.GlideSample.TYPE,
+				(lift, context) -> context.client().execute(() -> lift.receive(context.player())));
 		KeyBindingHelper.registerKeyBinding(SailingClient.SHEET_IN);
 		KeyBindingHelper.registerKeyBinding(SailingClient.EASE);
 		HudElementRegistry.addLast(ModEntities.SAILBOAT_ID,

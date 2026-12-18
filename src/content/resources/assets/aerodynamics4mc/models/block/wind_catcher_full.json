@@ -1,0 +1,6 @@
+{
+  "parent": "aerodynamics4mc:block/wind_catcher",
+  "textures": {
+    "band": "minecraft:block/glowstone"
+  }
+}

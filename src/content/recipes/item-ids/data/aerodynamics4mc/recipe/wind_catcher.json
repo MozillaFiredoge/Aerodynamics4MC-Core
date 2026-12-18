@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CCC", "D D"],
+  "key": {
+    "C": "minecraft:copper_ingot",
+    "D": "aerodynamics4mc:duct"
+  },
+  "result": { "id": "aerodynamics4mc:wind_catcher", "count": 2 }
+}

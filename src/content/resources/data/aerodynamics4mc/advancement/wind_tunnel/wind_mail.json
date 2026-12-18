@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:story/smelt_iron",
+  "display": {
+    "icon": { "id": "aerodynamics4mc:wind_catcher" },
+    "title": { "translate": "advancement.aerodynamics4mc.wind_mail.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.wind_mail.description" },
+    "frame": "task"
+  },
+  "criteria": { "measured": { "trigger": "minecraft:impossible" } }
+}

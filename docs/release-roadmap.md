@@ -15,6 +15,28 @@ Target first public stable release: **v0.1 on 2026-05-04**.
 
 Fans move loose items using the same server-side flow as the meter and probe. Each crossing combines visible jets once. Casings extend the reach, and one full glass block beside the bore can seal an inspection window in a ring of seven ducts. Sneak-use with an empty hand to opt into redstone control. Existing fans retain their manual state. The [workshop save](../examples/windward-cove/README.md) has two hopper destinations, a switchable side fan, a wind speed readout and separate comparator lights for stored cargo.
 
+### Wind-powered mail
+
+The [Crosswind field trial](../examples/windward-cove/README.md) lets a pair of windcatchers drive a reversible delivery line. The receiving hood reports passive capacity to a comparator. A tunnel probe reports actual flow with fan assistance. The [design and measurements](phase2-wind-mail.md) cover exposed sites, light cargo and the limits of a single straight passage.
+
+### Indoor air and ventilation
+
+[Three cabins](../examples/windward-cove/README.md) demonstrate temperature changes, wind-driven cross ventilation and buoyancy through high and low openings. A wall thermometer stores the indoor temperature and exposes a comparator signal. A held wind meter shows live conditions in active rooms. See the [equal-area comparison and calm control](phase2-room-air.md).
+
+### Seaside greenhouses
+
+[The greenhouse trial](phase2-greenhouse.md) pairs a manually ventilated wheat bed with a working comparator circuit. A sunlit glass roof adds heat to the room. A wall thermometer enables supplementary growth on moist farmland and can switch to thermostat mode. The default temperature difference signal and ordinary crop growth remain available. See the [room performance checklist for 1.0](#room-performance-checklist-for-the-10-release).
+
+### Reading the weather
+
+The [storm watch trial](phase3-storm-watch.md) resumes a day-four shower from a natural atmosphere checkpoint. A wind vane drives a comparator, two lamps and a bell. The server checks the full sequence through clearing. Review the frequency of cloud alerts across climates and the cost of the low clouds on integrated graphics before release. Keep the existing 1.0 room performance checks.
+
+[Phase 6A](phase6a-cold-pools.md) adds a shallow rain-cooled current to the natural atmosphere. An outflow can turn or oppose an existing breeze. Test how often players can recognize an approaching front without instruments, how long it lasts and whether a second cell actually forms along it. Keep damage and forced entity motion out of this experiment.
+
+[Phase 6B](phase6b-weather.md) lets players spot distant showers under two cloud layers, hear the rain approach and follow a change of wind through foliage, ripples and pennants. Compare the pier, copper eaves and spruce canopy in the same saved weather. Check frame times on physical GPUs before release.
+
+[Phase 6C](phase6c-sailing.md) adds a sea-level course line with current outbound and return winds. [Eastbound and Crossing](../examples/round-trip/README.md) are ready for player testing. Check whether players pick a different time to row, tack or leave after reading the chart, and whether they recognise the limits of the 64-block cells near shore.
+
 ### Sailing preview
 
 The dinghy has a working sail, a masthead pennant, automatic and manual trim, a helm display and a short first-voyage goal. The [lighthouse run](../examples/windward-cove/README.md) provides a marked route for trying it. Install matching Core and Content builds on both ends of a connection. The new Content payload carries the requested sail position.
@@ -55,7 +77,7 @@ Before enabling natural weather by default, measure cost and disk growth during 
   wind rather than the experimental L2 atlas's narrower range.
 
 Minecraft-free checks: `python3 tools/check-integration-contracts.py`.
-The isolated server suite `python3 tools/check-coarse-grid-runtime.py` checks all seven recipe
+The isolated server suite `python3 tools/check-coarse-grid-runtime.py` checks all nine recipe
 book unlocks, their crafting outputs, survival sailboat placement and the wind tunnel from placement
 to the meter, advancement and redstone line. It also checks dropped-item travel, control modes, viewing ports, blocked and opposing jets, hopper deliveries and vertical lift. It also exercises local
 rain on an offset grid, vanilla rain beyond that grid, rain/cloud/snow packets, all eight map layers,
@@ -447,6 +469,16 @@ Reach a stable release suitable for modpacks and public servers.
 - Clear documentation.
 - Cross-platform native packaging.
 - Reasonable fallback when native acceleration is unavailable.
+
+### Room performance checklist for the 1.0 release
+
+The Phase 2B preview rescans active rooms every ten ticks. Keep the following work for the 1.0 release pass.
+
+- [ ] Cache the enclosure separately from the heat calculation. Invalidate it on relevant construction and chunk changes, refresh known vents when they open or close, and keep a low-frequency consistency check. Include failed searches under large roofs.
+- [ ] Spread periodic work across ticks and set a per-tick scan budget. Check that rows of identical rooms cannot all update together. Preserve immediate meter feedback and never request unloaded chunks.
+- [ ] Repeat the tests below with the release build. Record allocations, average and p95 time, and check multiplayer tick times during construction, chunk unloading and reloading.
+
+Phase 2B reference, two warmed runs on an i5-11400H with NeoForge 1.21.1 and Java 21. A 5×5×4 cabin with four openings took a median 0.019–0.020 ms and allocated about 26 kB per scan. The room logic for three cabins averaged 0.016–0.018 ms per tick. A 10×10 array with a fire and a dial per cabin averaged 0.36–0.40 ms per tick. Changing the spacing from 11 to 10 blocks raised p95 from 0.80–0.91 to 3.32–3.67 ms. A hundred lit fires under one open-sided roof averaged 0.44–0.53 ms per tick. These measurements isolate the room callbacks and exclude other server work and rendering.
 
 ## Deferred Work
 

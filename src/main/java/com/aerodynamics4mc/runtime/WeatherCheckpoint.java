@@ -18,7 +18,8 @@ import java.util.zip.CheckedOutputStream;
 /** One bounded, versioned image of both domains. Only the coordinator encodes mutable state. */
 final class WeatherCheckpoint {
     private static final int MAGIC = 0x41345758; // A4WX
-    private static final int VERSION = 2;
+    // v1 contained one window. v2 added the count. v3 adds cold-pool state.
+    private static final int VERSION = 3;
     private static final int MAX_BYTES = 2_097_152;
     private static final int SAVE_TICKS = 1200;
     private final Path path, backup;
@@ -81,15 +82,15 @@ final class WeatherCheckpoint {
         if ((int)crc.getValue()!=ByteBuffer.wrap(bytes,length,4).getInt()) throw new IOException("Checksum mismatch");
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes,0,length))) {
             int magic = in.readInt(), version = in.readInt();
-            if (magic!=MAGIC || (version!=1 && version!=VERSION) || !dimension.equals(in.readUTF()) || in.readLong()!=seed)
+            if (magic!=MAGIC || (version<1 || version>VERSION) || !dimension.equals(in.readUTF()) || in.readLong()!=seed)
                 throw new IOException("Different version or world");
             int count = version==1 ? 1 : in.readInt();
             if (count<1 || count>WorldWeather.MAX_WINDOWS) throw new IOException("Invalid weather window count");
             List<Domains> windows = new ArrayList<>(count);
             for (int i=0;i<count;i++) {
                 var domains = new Domains();
-                domains.coarse().read(in);
-                domains.local().read(in);
+                domains.coarse().read(in,version>=3);
+                domains.local().read(in,version>=3);
                 windows.add(domains);
             }
             if (in.read()!=-1) throw new IOException("Unexpected trailing data");
@@ -105,14 +106,14 @@ final class WeatherCheckpoint {
     byte[] encodeWindows(List<Domains> windows) throws IOException {
         int count = windows.size();
         if (count<1 || count>WorldWeather.MAX_WINDOWS) throw new IOException("Invalid weather window count");
-        var buffer = new ByteArrayOutputStream(360_000*count);
+        var buffer = new ByteArrayOutputStream(410_000*count);
         var crc = new CRC32();
         try (var out = new DataOutputStream(new CheckedOutputStream(buffer,crc))) {
             out.writeInt(MAGIC);
-            out.writeInt(count==1 ? 1 : VERSION);
+            out.writeInt(VERSION);
             out.writeUTF(dimension);
             out.writeLong(seed);
-            if (count>1) out.writeInt(count);
+            out.writeInt(count);
             for (var domains : windows) {
                 domains.coarse().write(out);
                 domains.local().write(out);

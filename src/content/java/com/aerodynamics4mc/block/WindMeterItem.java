@@ -7,6 +7,8 @@ import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftWindApi;
 import com.aerodynamics4mc.runtime.AeroServerRuntime;
 import com.aerodynamics4mc.runtime.FanAirflow;
+import com.aerodynamics4mc.vehicle.AirResponse;
+import com.aerodynamics4mc.vehicle.FlightAir;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 //? <1.21.11 {
 /*import net.minecraft.world.InteractionResultHolder;
@@ -29,6 +32,9 @@ import net.minecraft.world.item.component.TooltipDisplay;
 //?}
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -38,6 +44,12 @@ import java.util.function.Consumer;
 public final class WindMeterItem extends Item {
 	private static final Identifier TUNNEL_ADVANCEMENT = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_tunnel/steady_flow");
 	private static final Identifier DRAFT_ADVANCEMENT = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_tunnel/campfire_draft");
+	private static final Identifier MAIL_ADVANCEMENT = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_tunnel/wind_mail");
+	private static final Identifier ROOM_ADVANCEMENT = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_tunnel/room_air");
+	private static final Identifier GREENHOUSE_ADVANCEMENT = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_tunnel/greenhouse");
+	private static final String GARDEN = "message.aerodynamics4mc.greenhouse.";
+	private static final String ROOM = "message.aerodynamics4mc.room_gauge.";
+	private static final String CATCHER = "message.aerodynamics4mc.wind_catcher.";
 	private static final double CALM_HORIZONTAL_SPEED_MPS = 0.05;
 	private static final String[] DIRECTION_KEYS = {
 			"north",
@@ -66,14 +78,96 @@ public final class WindMeterItem extends Item {
 	*///?}
 
 	@Override
+	//? >=1.21.11 {
+	public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, net.minecraft.world.entity.EquipmentSlot slot) {
+	//?} else {
+	/*public void inventoryTick(ItemStack stack, Level world, Entity entity, int slot, boolean selected) {
+		if (!(world instanceof ServerLevel level)) return;
+	*///?}
+		if (!(entity instanceof ServerPlayer player)) return;
+		if (player.getOffhandItem() == stack) {
+			FlightAir.tick(level, player);
+			return;
+		}
+		if (player.getMainHandItem() != stack || (level.getGameTime() + player.getId()) % 20 != 0) return;
+		var head = BlockPos.containing(player.getEyePosition());
+		var room = RoomClimate.recent(level, head);
+		if (room != null) {
+			roomSummary(player, room);
+			return;
+		}
+		var watch = AeroServerRuntime.stormWatchAt(level, head);
+		if (watch == null || watch.signal() == 0) return;
+		String key = switch (watch.stage()) {
+			case LOCAL -> level.canSeeSky(head) ? "outside" : "sheltered";
+			case NEARBY -> "approach";
+			default -> "building";
+		};
+		double amount = switch (watch.stage()) {
+			case LOCAL -> watch.rainMmHour();
+			case NEARBY -> watch.nearbyMmHour();
+			default -> watch.cloudMm();
+		};
+		player.displayClientMessage(Component.translatable("message.aerodynamics4mc.watch." + key, format(amount))
+				.withStyle(watch.signal() == 15 ? ChatFormatting.AQUA : ChatFormatting.GOLD), true);
+	}
+
+	@Override
 	public InteractionResult useOn(UseOnContext context) {
 		Player player = context.getPlayer();
 		if (player == null) {
 			return InteractionResult.PASS;
 		}
 		BlockPos clicked = context.getClickedPos();
-		if (context.getLevel().getBlockState(clicked).getBlock() instanceof CampfireBlock) {
-			if (context.getLevel() instanceof ServerLevel server && ChimneyDraft.sample(server,clicked.above()).height()==0) {
+		var state = context.getLevel().getBlockState(clicked);
+		var block = state.getBlock();
+		if (block instanceof WindVaneBlock && context.getLevel() instanceof ServerLevel world
+				&& world.getBlockEntity(clicked) instanceof WindVaneBlockEntity vane) {
+			vane.sampleNow(world, state);
+			WindVaneBlock.showWatch(player, vane.watch());
+		}
+		if (block instanceof RoomGaugeBlock) {
+			if (context.getLevel() instanceof ServerLevel world) {
+				showRoom(player, RoomClimate.measure(world, RoomGaugeBlock.interior(clicked, state)), true);
+				if (player.isShiftKeyDown()) RoomGaugeBlock.showMode(player, state, false);
+				cooldown(player, context.getHand());
+			}
+			return InteractionResult.SUCCESS;
+		}
+		if (block instanceof DoorBlock || block instanceof TrapDoorBlock || block instanceof FenceGateBlock) {
+			if (context.getLevel() instanceof ServerLevel world) {
+				var room = RoomClimate.fromOpening(world, clicked);
+				if (room == null) {
+					player.displayClientMessage(Component.translatable(ROOM + "closed").withStyle(ChatFormatting.GRAY), true);
+				} else {
+					showRoom(player, room, true);
+				}
+				cooldown(player, context.getHand());
+			}
+			return InteractionResult.SUCCESS;
+		}
+		if (block instanceof WindCatcherBlock) {
+			if (context.getLevel() instanceof ServerLevel server) {
+				var inspection = WindLine.inspect(server, clicked);
+				if (inspection.line() == null) {
+					var room = RoomClimate.measure(server, clicked.below());
+					if (room != null && room.vent(clicked) != null) {
+						showRoom(player, room, true);
+						cooldown(player, context.getHand());
+						return InteractionResult.SUCCESS;
+					}
+					player.displayClientMessage(Component.translatable(CATCHER + inspection.problem())
+							.withStyle(ChatFormatting.GOLD), true);
+					player.displayClientMessage(Component.translatable(CATCHER + "build")
+							.withStyle(ChatFormatting.GRAY), false);
+					return InteractionResult.SUCCESS;
+				}
+			}
+			return readWind(context.getLevel(), player, context.getHand(), Vec3.atCenterOf(clicked.below()));
+		}
+		if (block instanceof CampfireBlock) {
+			if (context.getLevel() instanceof ServerLevel server && ChimneyDraft.sample(server,clicked.above()).height()==0
+					&& RoomClimate.monitor(server, clicked.above()) == null) {
 				player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.build_flue")
 						.withStyle(ChatFormatting.GOLD), false);
 			}
@@ -81,6 +175,10 @@ public final class WindMeterItem extends Item {
 		}
 		BlockPos point = clicked.relative(context.getClickedFace());
 		return readWind(context.getLevel(), player, context.getHand(), Vec3.atCenterOf(point));
+	}
+
+	private static void cooldown(Player user, InteractionHand hand) {
+		user.getCooldowns().addCooldown(user.getItemInHand(hand), 10);
 	}
 
 	private InteractionResult readWind(Level world, Player user, InteractionHand hand, Vec3 samplePos) {
@@ -91,12 +189,24 @@ public final class WindMeterItem extends Item {
 			return InteractionResult.PASS;
 		}
 
+		cooldown(user, hand);
+		serverLevel.sendParticles(ParticleTypes.END_ROD, samplePos.x, samplePos.y, samplePos.z, 1, 0, 0, 0, 0);
+		var line = WindLine.at(serverLevel, BlockPos.containing(samplePos));
+		if (line != null) {
+			readLine(serverLevel, serverPlayer, line);
+			return InteractionResult.SUCCESS;
+		}
 		FanAirflow.Reading fan = FanAirflow.sample(serverLevel, BlockPos.containing(samplePos));
 		GameplayWindSample weather = AeroMinecraftWindApi.sampleGameplay(serverPlayer, samplePos, SamplePolicy.SERVER_COARSE_ONLY);
-		user.getCooldowns().addCooldown(user.getItemInHand(hand), 10);
-		serverLevel.sendParticles(ParticleTypes.END_ROD, samplePos.x, samplePos.y, samplePos.z, 1, 0, 0, 0, 0);
 		var column = AeroServerRuntime.surfaceWeatherAt(serverLevel,BlockPos.containing(samplePos));
 		var draft = ChimneyDraft.sample(serverLevel,BlockPos.containing(samplePos));
+		if (draft.height() == 0 && fan.nearestFanDistance() == 0) {
+			var room = RoomClimate.measure(serverLevel, BlockPos.containing(samplePos));
+			if (room != null) {
+				showRoom(user, room, true);
+				return InteractionResult.SUCCESS;
+			}
+		}
 		if (draft.height() > 0) {
 			var reading = Component.translatable("message.aerodynamics4mc.wind_meter.draft",
 					draft.height(), format(draft.riseK()), velocityReading(draft.velocity()));
@@ -117,6 +227,12 @@ public final class WindMeterItem extends Item {
 							: Component.translatable("message.aerodynamics4mc.wind_meter.unavailable")).withStyle(ChatFormatting.AQUA), true);
 		}
 		if (column != null && user.isShiftKeyDown()) {
+			double speed = Math.hypot(column.east(), column.south());
+			var exposure = AirResponse.exposure(column.airK() - 273.15, speed,
+					column.rainMmHour() >= 0.085 && serverLevel.canSeeSky(BlockPos.containing(samplePos)));
+			user.displayClientMessage(Component.translatable("message.aerodynamics4mc.flight."
+					+ exposure.name().toLowerCase(Locale.ROOT), format(speed), format(FlightAir.liftAt(serverLevel,
+					BlockPos.containing(samplePos)))).withStyle(ChatFormatting.GOLD), false);
 			user.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.surface",
 					percent(column.waterFraction()),format(column.groundK()-273.15),format(column.airK()-273.15),
 					signed(column.pressurePa()),format(column.cloudMm()),format(column.rainMmHour()),format(column.soilMm()))
@@ -204,13 +320,100 @@ public final class WindMeterItem extends Item {
 	public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag type) {
 		tooltip.accept(Component.translatable("item.aerodynamics4mc.wind_meter.tooltip").withStyle(ChatFormatting.GRAY));
 		tooltip.accept(Component.translatable("item.aerodynamics4mc.wind_meter.fire").withStyle(ChatFormatting.GOLD));
+		tooltip.accept(Component.translatable("item.aerodynamics4mc.wind_meter.flight").withStyle(ChatFormatting.AQUA));
 	}
 	//?} <1.21.11 {
 	/*public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
 		tooltip.add(Component.translatable("item.aerodynamics4mc.wind_meter.tooltip").withStyle(ChatFormatting.GRAY));
 		tooltip.add(Component.translatable("item.aerodynamics4mc.wind_meter.fire").withStyle(ChatFormatting.GOLD));
+		tooltip.add(Component.translatable("item.aerodynamics4mc.wind_meter.flight").withStyle(ChatFormatting.AQUA));
 	}
 	*///?}
+
+	private static void roomSummary(Player user, RoomClimate.Reading room) {
+		var flow = room.vents().isEmpty() ? Component.translatable(ROOM + "sealed")
+				: Component.translatable(ROOM + "exchange", format(room.exchange()));
+		var bed = room.greenhouse();
+		if (bed != null && bed.planted() > 0) {
+			var status = Component.translatable(GARDEN + bed.status().name().toLowerCase(Locale.ROOT),
+					bed.eligible().size(), bed.progress() + "%");
+			var color = switch (bed.status()) {
+				case GROWING, RIPE -> ChatFormatting.WHITE;
+				case HOT, DRY -> ChatFormatting.GOLD;
+				default -> ChatFormatting.AQUA;
+			};
+			user.displayClientMessage(Component.translatable(GARDEN + "reading",
+					format(room.insideK() - 273.15), flow, status.withStyle(color)).withStyle(ChatFormatting.WHITE), true);
+			return;
+		}
+		user.displayClientMessage(Component.translatable(ROOM + "reading", format(room.insideK() - 273.15),
+				format(room.outsideK() - 273.15), signed(room.rise()), flow)
+				.withStyle(room.rise() > 15 ? ChatFormatting.GOLD : ChatFormatting.AQUA), true);
+	}
+
+	static void showRoom(Player user, RoomClimate.Reading room, boolean meter) {
+		if (room == null) {
+			user.displayClientMessage(Component.translatable(ROOM + "missing").withStyle(ChatFormatting.GOLD), true);
+			return;
+		}
+		roomSummary(user, room);
+		if (user.isShiftKeyDown()) {
+			user.displayClientMessage(Component.translatable(ROOM + "details", room.volume(), room.fires(),
+					room.vents().size(), room.signal()).withStyle(ChatFormatting.GRAY), false);
+			var bed = room.greenhouse();
+			if (bed != null) {
+				user.displayClientMessage(Component.translatable(ROOM + "reading", format(room.insideK() - 273.15),
+						format(room.outsideK() - 273.15), signed(room.rise()),
+						Component.translatable(ROOM + "exchange", format(room.exchange()))).withStyle(ChatFormatting.AQUA), false);
+				user.displayClientMessage(Component.translatable(GARDEN + "details", bed.exposed(), bed.glass(),
+						format(bed.watts() / 1000), bed.eligible().size(), bed.planted(), bed.progress() + "%")
+						.withStyle(ChatFormatting.GREEN), false);
+			}
+			if (room.vents().size() < 2) {
+				user.displayClientMessage(Component.translatable(ROOM + "hint").withStyle(ChatFormatting.GOLD), false);
+			} else if (room.exchange() < .05) {
+				user.displayClientMessage(Component.translatable(ROOM + "still").withStyle(ChatFormatting.GOLD), false);
+			}
+			for (var vent : room.vents().stream().limit(6).toList()) {
+				if (Math.abs(vent.inward()) < .005) continue;
+				var side = Component.translatable("message.aerodynamics4mc.wind_meter.direction." + vent.out().getSerializedName());
+				user.displayClientMessage(Component.translatable(ROOM + (vent.inward() > 0 ? "in" : "out"), side,
+						vent.pos().getY(), format(Math.abs(vent.inward())))
+						.withStyle(vent.inward() > 0 ? ChatFormatting.AQUA : ChatFormatting.YELLOW), false);
+			}
+		}
+		if (meter && user instanceof ServerPlayer player && user.level() instanceof ServerLevel world
+				&& room.greenhouse() != null && room.greenhouse().status() == Greenhouse.Status.GROWING
+				&& room.exchange() >= .2 && room.fires() == 0) {
+			var goal = world.getServer().getAdvancements().get(GREENHOUSE_ADVANCEMENT);
+			if (goal != null) player.getAdvancements().award(goal, "measured");
+		}
+		if (meter && user instanceof ServerPlayer player && user.level() instanceof ServerLevel world
+				&& room.fires() > 0 && room.rise() > 1 && room.exchange() >= .2) {
+			var goal = world.getServer().getAdvancements().get(ROOM_ADVANCEMENT);
+			if (goal != null) player.getAdvancements().award(goal, "measured");
+		}
+	}
+
+	private static void readLine(ServerLevel level, ServerPlayer player, WindLine.Line line) {
+		var reading = line.read(level);
+		var capacity = Component.translatable(CATCHER + "cargo." + reading.capacity());
+		var message = Component.translatable(CATCHER + "flow", format(Math.abs(reading.pressurePa())),
+				velocityReading(reading.velocity()), capacity);
+		player.displayClientMessage(message.withStyle(reading.capacity() > 0 ? ChatFormatting.AQUA : ChatFormatting.GOLD), true);
+		if (reading.problem() != null) {
+			player.displayClientMessage(Component.translatable(CATCHER + reading.problem()).withStyle(ChatFormatting.GOLD), false);
+		}
+		if (player.isShiftKeyDown()) {
+			Vec3 passive = line.velocity(reading.windSpeed());
+			player.displayClientMessage(Component.translatable(CATCHER + "detail", line.length(), line.lining(),
+					velocityReading(passive), reading.receivingSignal()).withStyle(ChatFormatting.GRAY), false);
+		}
+		if (Math.abs(reading.windSpeed()) >= WindPressure.LIGHT_SLIDE && reading.capacity() > 0) {
+			var goal = level.getServer().getAdvancements().get(MAIL_ADVANCEMENT);
+			if (goal != null) player.getAdvancements().award(goal, "measured");
+		}
+	}
 
 	private static Component velocityReading(Vec3 velocity) {
 		if (velocity.length() < 0.005) {

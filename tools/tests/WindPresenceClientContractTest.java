@@ -44,6 +44,7 @@ public final class WindPresenceClientContractTest {
         near(visualizer.presentationFlow(DIM, overlap, POLICY).velocity().x, 4, "no history across levels");
 
         passingFront();
+        sceneryPassage();
         pennant();
         smoke();
         var cue = new ClientWindEnvironment.GustCue();
@@ -134,6 +135,38 @@ public final class WindPresenceClientContractTest {
             field.onClientTick();
         }
         check(atPier > 20 && atPier < 40 && atHouse - atPier == 20, "the front reaches the pier before the house");
+    }
+
+    private static void sceneryPassage() {
+        var field = new AeroVisualizer();
+        var west = new Vec3(16, 16, 32);
+        var east = new Vec3(48, 16, 32);
+        field.onRuntimeState(new AeroVisualizer.AeroFlowState(true, false, false));
+        field.onCoarseWindField(packet(0, 20, -2, -2, 0));
+        ticks(field, 20);
+        // An eastward change opposing a westerly velocity. No gust channel.
+        field.onCoarseWindField(packet(0, 40, -1, -1, 0));
+        near(field.sampleFlow(DIM, east, POLICY).velocityX(), -1, "raw sample unaffected by passage");
+        double lastWest = -2.01, lastEast = -2.01;
+        for (int i = 0; i <= 20; ++i) {
+            double a = field.sceneryFlow(DIM, west, POLICY).velocity().x;
+            double b = field.sceneryFlow(DIM, east, POLICY).velocity().x;
+            check(a >= lastWest && a <= -0.998 && b >= lastEast && b <= -0.998, "bounded velocity");
+            if (i == 10) check(a > b + 0.8, "west bank should respond first");
+            lastWest = a;
+            lastEast = b;
+            if (i < 20) field.onClientTick();
+        }
+        near(lastWest, -1, "west endpoint");
+        near(lastEast, -1, "east endpoint");
+        field.onCoarseWindField(packet(0, 60, -3, -3, 0));
+        ticks(field, 10);
+        check(field.sceneryFlow(DIM, east, POLICY).velocity().x
+                < field.sceneryFlow(DIM, west, POLICY).velocity().x - 1.6, "reverse sweep");
+        field.clearState();
+        check(!field.passingWind(), "passage across levels");
+        var steady = WeatherView.Passage.between(west, east, east);
+        near(steady.progress(east, 0.3), 0.3, "no synthetic gust on steady input");
     }
 
     private static AeroCoarseWindPacket packet(int originZ, long tick, float first, float second, float gust) {

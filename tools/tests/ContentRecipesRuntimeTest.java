@@ -39,11 +39,15 @@ public final class ContentRecipesRuntimeTest {
         var nugget = new ItemStack(Items.IRON_NUGGET);
         var fan = craft(level, player, "fan", dust, List.of(empty, iron, empty, oak, dust, birch, empty, iron, empty));
         var ducts = craft(level, player, "duct", copper, List.of(empty, copper, empty, copper, empty, copper, empty, copper, empty));
+        var duct = ducts.copyWithCount(1);
+        craft(level, player, "wind_catcher", duct, List.of(copper, copper, copper, duct, empty, duct, empty, empty, empty));
+        var glass = new ItemStack(Items.GLASS);
+        craft(level, player, "room_gauge", glass, List.of(copper, glass, copper, copper, dust, copper, empty, empty, empty));
         var probe = craft(level, player, "wind_turbine_probe", torch, List.of(empty, torch, empty, copper, copper, copper, empty, empty, empty));
         craft(level, player, "wind_vane", feather, List.of(feather, nugget, nugget, empty, stick, empty, empty, empty, empty));
         launchSailboat(level, player, boat);
         WindTunnelRuntimeTest.run(level, player, fan, ducts, probe, meter);
-        System.out.println("CONTENT_RECIPES_PASS: seven crafting outputs, recipe-book unlocks and survival boat placement");
+        System.out.println("CONTENT_RECIPES_PASS: nine crafting outputs, recipe-book unlocks and survival boat placement");
     }
 
     private static ItemStack craft(ServerLevel level, ServerPlayer player, String name,
@@ -52,7 +56,7 @@ public final class ContentRecipesRuntimeTest {
         var holder = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
                 .orElseThrow(() -> new AssertionError("No crafting recipe matched " + name));
         ItemStack result = holder.value().assemble(input, level.registryAccess());
-        int expectedCount = name.equals("duct") ? 8 : 1;
+        int expectedCount = name.equals("duct") ? 8 : name.equals("wind_catcher") ? 2 : 1;
         if (result.getCount() != expectedCount || !BuiltInRegistries.ITEM.getKey(result.getItem()).toString().equals("aerodynamics4mc:" + name)) {
             throw new AssertionError("Unexpected crafting output for " + name + ": " + result);
         }

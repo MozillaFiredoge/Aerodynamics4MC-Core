@@ -8,7 +8,10 @@ public final class ClientMeteorologicalMapData {
 	private volatile AeroMesoscaleMapPacket latest;
 
 	public void update(AeroMesoscaleMapPacket packet) {
-		if (packet == null || !hasExpectedLength(packet)) {
+		if (!hasExpectedLength(packet) || packet.getCellSizeBlocks() <= 0 || packet.getLayerHeightBlocks() <= 0
+				|| packet.getLayer() < 0 || packet.getLayer() >= packet.getActiveLayers()
+				|| packet.getGridWidth() != 2L * packet.getRadiusCells() + 1) {
+			clear();
 			return;
 		}
 		latest = packet;
@@ -119,7 +122,7 @@ public final class ClientMeteorologicalMapData {
 		if (packet == null || packet.getGridWidth() <= 0 || packet.getPackedLayer() == null) {
 			return false;
 		}
-		return packet.getPackedLayer().length == packet.getGridWidth() * packet.getGridWidth() * AeroMesoscaleMapPacket.CHANNEL_COUNT;
+		return packet.getPackedLayer().length == (long) packet.getGridWidth() * packet.getGridWidth() * AeroMesoscaleMapPacket.CHANNEL_COUNT;
 	}
 
 	private static float normalizedSigned(short value) {

@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/orange_concrete"
+  },
+  "elements": [
+    {"from": [6, 10, -0.65], "to": [10, 11.9, -0.55], "faces": {"down": {"texture": "#particle"}, "up": {"texture": "#particle"}, "north": {"texture": "#particle"}, "south": {"texture": "#particle"}, "east": {"texture": "#particle"}, "west": {"texture": "#particle"}}}
+  ]
+}

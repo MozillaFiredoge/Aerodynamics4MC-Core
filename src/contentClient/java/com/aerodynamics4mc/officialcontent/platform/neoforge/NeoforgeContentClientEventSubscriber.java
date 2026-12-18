@@ -31,6 +31,16 @@ public final class NeoforgeContentClientEventSubscriber {
 	private NeoforgeContentClientEventSubscriber() {
 	}
 
+	//? >=1.21.11 {
+	@SubscribeEvent
+	public static void registerPayloads(net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent event) {
+		event.register(com.aerodynamics4mc.block.DropAirSample.TYPE,
+				(drop, context) -> context.enqueueWork(() -> drop.receive(context.player())));
+		event.register(com.aerodynamics4mc.vehicle.GlideSample.TYPE,
+				(lift, context) -> context.enqueueWork(() -> lift.receive(context.player())));
+	}
+	//?}
+
 	@SubscribeEvent
 	public static void onClientSetup(final FMLClientSetupEvent event) {
 		registerClientEvents();

@@ -47,6 +47,8 @@ public final class ModBlocks {
 	public static final Identifier SAILBOAT_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "sailboat");
 	public static final Identifier WIND_TURBINE_PROBE_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_turbine_probe");
 	public static final Identifier WIND_VANE_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_vane");
+	public static final Identifier WIND_CATCHER_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_catcher");
+	public static final Identifier ROOM_GAUGE_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "room_gauge");
 
 
 	//? neoforge {
@@ -61,6 +63,8 @@ public final class ModBlocks {
 	public static final DeferredBlock<Block> DUCT_BLOCK = registerBlock(DUCT_ID.getPath(), properties -> new DuctBlock(properties.strength(1.0f)));
 	public static final DeferredBlock<Block> WIND_TURBINE_PROBE_BLOCK = registerBlock(WIND_TURBINE_PROBE_ID.getPath(), properties -> new WindTurbineProbeBlock(properties.strength(1.5f)));
 	public static final DeferredBlock<Block> WIND_VANE_BLOCK = registerBlock(WIND_VANE_ID.getPath(), properties -> new WindVaneBlock(properties.strength(0.8f).noOcclusion()));
+	public static final DeferredBlock<Block> WIND_CATCHER_BLOCK = registerBlock(WIND_CATCHER_ID.getPath(), properties -> new WindCatcherBlock(properties.strength(1.5f).noOcclusion()));
+	public static final DeferredBlock<Block> ROOM_GAUGE_BLOCK = registerBlock(ROOM_GAUGE_ID.getPath(), properties -> new RoomGaugeBlock(properties.strength(1.5f)));
 
 	public static final java.util.function.Supplier<BlockEntityType<FanBlockEntity>> FAN_BLOCK_ENTITY =
 			BLOCK_ENTITIES.register(FAN_ID.getPath(), () ->
@@ -86,6 +90,22 @@ public final class ModBlocks {
 					/*new BlockEntityType<>(WindVaneBlockEntity::new, java.util.Set.of(WIND_VANE_BLOCK.get()), null)
 					*///?}
 			);
+	public static final java.util.function.Supplier<BlockEntityType<WindCatcherBlockEntity>> WIND_CATCHER_BLOCK_ENTITY =
+			BLOCK_ENTITIES.register(WIND_CATCHER_ID.getPath(), () ->
+					//? >=1.21.11 {
+					new BlockEntityType<>(WindCatcherBlockEntity::new, WIND_CATCHER_BLOCK.get())
+					//?} <1.21.11 {
+					/*new BlockEntityType<>(WindCatcherBlockEntity::new, java.util.Set.of(WIND_CATCHER_BLOCK.get()), null)
+					*///?}
+			);
+	public static final java.util.function.Supplier<BlockEntityType<RoomGaugeBlockEntity>> ROOM_GAUGE_BLOCK_ENTITY =
+			BLOCK_ENTITIES.register(ROOM_GAUGE_ID.getPath(), () ->
+					//? >=1.21.11 {
+					new BlockEntityType<>(RoomGaugeBlockEntity::new, ROOM_GAUGE_BLOCK.get())
+					//?} <1.21.11 {
+					/*new BlockEntityType<>(RoomGaugeBlockEntity::new, java.util.Set.of(ROOM_GAUGE_BLOCK.get()), null)
+					*///?}
+			);
 	//?}
 
 	//? fabric {
@@ -97,10 +117,14 @@ public final class ModBlocks {
 	public static Block DUCT_BLOCK = register(DUCT_ID.getPath(), DuctBlock::new, Block.Properties.of().strength(1.0f), true);
 	public static Block WIND_TURBINE_PROBE_BLOCK = register(WIND_TURBINE_PROBE_ID.getPath(), WindTurbineProbeBlock::new, Block.Properties.of().strength(1.5f), true);
 	public static Block WIND_VANE_BLOCK = register(WIND_VANE_ID.getPath(), WindVaneBlock::new, Block.Properties.of().strength(0.8f).noOcclusion(), true);
+	public static Block WIND_CATCHER_BLOCK = register(WIND_CATCHER_ID.getPath(), WindCatcherBlock::new, Block.Properties.of().strength(1.5f).noOcclusion(), true);
+	public static Block ROOM_GAUGE_BLOCK = register(ROOM_GAUGE_ID.getPath(), RoomGaugeBlock::new, Block.Properties.of().strength(1.5f), true);
 
 	public static BlockEntityType<FanBlockEntity> FAN_BLOCK_ENTITY = register(FAN_ID.getPath(), FanBlockEntity::new, FAN_BLOCK);
 	public static BlockEntityType<WindTurbineProbeBlockEntity> WIND_TURBINE_PROBE_BLOCK_ENTITY = register(WIND_TURBINE_PROBE_ID.getPath(), WindTurbineProbeBlockEntity::new, WIND_TURBINE_PROBE_BLOCK);
 	public static BlockEntityType<WindVaneBlockEntity> WIND_VANE_BLOCK_ENTITY = register(WIND_VANE_ID.getPath(), WindVaneBlockEntity::new, WIND_VANE_BLOCK);
+	public static BlockEntityType<WindCatcherBlockEntity> WIND_CATCHER_BLOCK_ENTITY = register(WIND_CATCHER_ID.getPath(), WindCatcherBlockEntity::new, WIND_CATCHER_BLOCK);
+	public static BlockEntityType<RoomGaugeBlockEntity> ROOM_GAUGE_BLOCK_ENTITY = register(ROOM_GAUGE_ID.getPath(), RoomGaugeBlockEntity::new, ROOM_GAUGE_BLOCK);
 	*///?}
 
 	//? fabric {
@@ -119,6 +143,8 @@ public final class ModBlocks {
 				output.accept(SAILBOAT_ITEM);
 				output.accept(WIND_TURBINE_PROBE_BLOCK);
 				output.accept(WIND_VANE_BLOCK);
+				output.accept(WIND_CATCHER_BLOCK);
+				output.accept(ROOM_GAUGE_BLOCK);
 			})
 			.build();
 	*///?}
@@ -136,6 +162,8 @@ public final class ModBlocks {
 						output.accept(SAILBOAT_ITEM.get());
 						output.accept(WIND_TURBINE_PROBE_BLOCK.get());
 						output.accept(WIND_VANE_BLOCK.get());
+						output.accept(WIND_CATCHER_BLOCK.get());
+						output.accept(ROOM_GAUGE_BLOCK.get());
 					})
 					.build()
 			);

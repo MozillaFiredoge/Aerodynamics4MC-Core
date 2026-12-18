@@ -54,6 +54,8 @@ mixins {
 	common {
 		always(
 			"CampfireDraftMixin",
+			"ArrowFlightMixin",
+			"ItemAirMixin",
 			"ServerWorldBlockStateMixin"
 		)
 	}
@@ -61,6 +63,7 @@ mixins {
 		always(
 			"client.AscendingParticleMixin",
 			"client.BannerRendererMixin",
+			"client.ItemAirRenderMixin",
 			"client.CampfireSmokeParticleMixin",
 			"client.ClientWorldBlockStateMixin",
 			"client.WeatherEffectRendererMixin",

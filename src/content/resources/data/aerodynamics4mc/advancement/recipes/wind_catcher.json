@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_duct": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "aerodynamics4mc:duct" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:wind_catcher" }
+    }
+  },
+  "requirements": [["has_duct", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:wind_catcher"] }
+}

@@ -1,0 +1,280 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_0",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_3",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "reading": "14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_5",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_0",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "reading": "14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_0",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "reading": "14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_0",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "2|3|4|5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "5|6|7|8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "8|9|10|11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "11|12|13|14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "reading": "14|15|16"
+      },
+      "apply": {
+        "model": "aerodynamics4mc:block/room_gauge_5",
+        "y": 270
+      }
+    }
+  ]
+}

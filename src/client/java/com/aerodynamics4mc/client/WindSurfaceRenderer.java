@@ -1,5 +1,6 @@
 package com.aerodynamics4mc.client;
 
+import com.aerodynamics4mc.api.SamplePolicy;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -45,11 +46,13 @@ public final class WindSurfaceRenderer {
     }
 
     private final ClientWindEnvironment environment;
+    private final StormClouds clouds = new StormClouds();
     private final RainCurtain curtain = new RainCurtain();
     private final EnumMap<Kind, Map<Long, Patch>> patches = new EnumMap<>(Kind.class);
     private ClientLevel level;
     private long lastTick = Long.MIN_VALUE;
     private int cursor;
+    private double driftX, driftZ;
 
     WindSurfaceRenderer(ClientWindEnvironment environment) {
         this.environment = environment;
@@ -58,9 +61,11 @@ public final class WindSurfaceRenderer {
 
     public void clear() {
         curtain.clear();
+        clouds.clear();
         level = null;
         lastTick = Long.MIN_VALUE;
         cursor = 0;
+        driftX = driftZ = 0;
         patches.values().forEach(Map::clear);
     }
 
@@ -73,14 +78,21 @@ public final class WindSurfaceRenderer {
         lastTick = tick;
         if (shaderPackActive) {
             curtain.clear();
+            clouds.clear();
             // Shader packs already animate terrain via IrisWindBridge.
             patches.values().forEach(Map::clear);
             return;
         }
         var listener = environment.listener(client);
         var weather = AeroClientMod.getInstance().getLocalWeatherData();
-        curtain.tick(client, listener, weather);
+        clouds.tick(level, environment, listener, weather);
+        curtain.tick(client, listener, weather, environment);
         Vec3 eye = listener.position();
+        // Integrate horizontal displacement, not heading. Changing direction
+        // cannot rotate the pattern or change the phase of the whole meadow.
+        driftX += listener.outdoorWind().x / 20;
+        driftZ += listener.outdoorWind().z / 20;
+        boolean moving = environment.passingWind();
         for (var entry : patches.entrySet()) {
             Kind kind = entry.getKey();
             var it = entry.getValue().values().iterator();
@@ -90,16 +102,23 @@ public final class WindSurfaceRenderer {
                     it.remove();
                     continue;
                 }
-                if (((tick + patch.seed) & 7) == 0) {
+                boolean probe = ((tick + patch.seed) & 7) == 0;
+                if (probe) {
                     if (!patch.valid(level)) {
                         it.remove();
                         continue;
                     }
                     patch.light = LevelRenderer.getLightColor(level, patch.base.above());
-                    patch.target = environment.decorationWindAt(level, patch.root.add(0, 0.22, 0));
+                }
+                // During a passage refresh velocity more frequently without
+                // repeating the upwind raycasts or increasing the scan budget.
+                if (probe || (moving && ((tick + patch.seed) & 1) == 0)) {
+                    Vec3 flow = environment.outdoorFlow(level, patch.sample, SamplePolicy.CLIENT_LOCAL_PREFERRED).velocity();
+                    if (probe) patch.exposure = environment.decorationExposure(level, patch.sample, flow);
+                    patch.target = flow.scale(patch.exposure);
                 }
                 if (kind == Kind.WATER) patch.rain = weather.rainAt(level, patch.base.above());
-                patch.tick();
+                patch.tick(driftX, driftZ);
             }
         }
         int x = Mth.floor(eye.x), z = Mth.floor(eye.z);
@@ -197,9 +216,12 @@ public final class WindSurfaceRenderer {
         if (level == null || level != client.level || client.player == null) return;
         if (buffers == null || stack == null) return;
         var camera = client.gameRenderer.getMainCamera().position();
+        var forward = new org.joml.Vector3f(0, 0, -1).rotate(client.gameRenderer.getMainCamera().rotation());
+        Vec3 look = new Vec3(forward.x, forward.y, forward.z);
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         double time = (lastTick % 42000L) + partial;
-        curtain.render(stack.last(), buffers, camera, time);
+        clouds.render(stack.last(), buffers, camera, look, partial);
+        curtain.render(stack.last(), buffers, camera, look, time, clouds);
         for (var entry : patches.entrySet()) {
             if (entry.getValue().isEmpty()) continue;
             Kind kind = entry.getKey();
@@ -215,7 +237,7 @@ public final class WindSurfaceRenderer {
     private static final class Patch {
         final Kind kind;
         final BlockPos base;
-        final Vec3 root;
+        final Vec3 root, sample;
         final Vec3 normal;
         final int seed;
         final int tint;
@@ -225,7 +247,8 @@ public final class WindSurfaceRenderer {
         Vec3 target = Vec3.ZERO;
         int age;
         int light;
-        float rain;
+        float rain, exposure;
+        double wave, oldWave, impulse;
         double travel;
         double advance;
 
@@ -233,6 +256,7 @@ public final class WindSurfaceRenderer {
             this.kind = kind;
             this.base = base;
             this.root = root;
+            this.sample = root.add(0, 0.22, 0);
             this.normal = normal;
             this.seed = seed;
             this.tint = tint;
@@ -253,10 +277,14 @@ public final class WindSurfaceRenderer {
             };
         }
 
-        void tick() {
+        void tick(double driftX, double driftZ) {
             age++;
             previous = wind;
             wind = wind.lerp(target, kind.response);
+            oldWave = wave;
+            double change = Math.hypot(wind.x - previous.x, wind.z - previous.z);
+            impulse = Math.max(impulse * 0.86, age > 14 ? WeatherView.ramp(0.018, 0.16, change) : 0);
+            wave = WeatherView.relief((root.x - driftX) / 4, (root.z - driftZ) / 4);
             travel = (travel + advance) % 1;
             advance = 0.008 + Math.min(0.052, wind.horizontalDistance() * 0.004);
         }
@@ -274,9 +302,9 @@ public final class WindSurfaceRenderer {
                 return;
             }
             Vec3 direction = speed < 0.01 ? Vec3.ZERO : new Vec3(velocity.x / speed, 0, velocity.z / speed);
-            double arc = 0.48 * root.x + 0.31 * root.z - (2 * Math.PI / 42) * time;
-            double flutter = Math.sin(arc * 1.85 + variation * 3);
-            double bend = strength * (0.77 + 0.22 * Math.sin(arc) + 0.15 * flutter);
+            double sweep = Mth.lerp(partial, oldWave, wave);
+            double flutter = Math.sin(time * (0.23 + variation * 0.08) + 5 * variation);
+            double bend = Math.min(1.18, strength * (0.85 + 0.34 * sweep + 0.13 * flutter + 0.48 * impulse));
             if (kind == Kind.GRASS) {
                 double height = (0.49 + variation * 0.43) * fade;
                 Vec3 tip = direction.scale(bend * height * 0.9).add(0, height * (1 - 0.33 * bend * bend), 0);
@@ -333,7 +361,7 @@ public final class WindSurfaceRenderer {
             Vec3 along = new Vec3(flow.x / speed, 0, flow.z / speed);
             Vec3 across = new Vec3(-along.z, 0, along.x);
             double t = (travel + advance * partial) % 1;
-            double strength = Math.clamp((speed - 0.35) / 6, 0, 1);
+            double strength = Math.clamp((speed - 0.35) / 6 * (1 + 0.51 * wave + 1.5 * impulse), 0, 1);
             double envelope = Math.sin(t * Math.PI);
             int alpha = (int) (fade * envelope * Math.sqrt(strength) * 156);
             if (alpha < 12) return;

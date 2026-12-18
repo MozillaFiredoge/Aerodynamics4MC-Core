@@ -4,6 +4,8 @@ import com.aerodynamics4mc.api.GameplayWindSample;
 import com.aerodynamics4mc.api.SamplePolicy;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftWindApi;
+import com.aerodynamics4mc.runtime.AeroServerRuntime;
+import com.aerodynamics4mc.runtime.StormWatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +18,7 @@ public class WindVaneBlockEntity extends BlockEntity {
     private static final long SAMPLE_INTERVAL_TICKS = 20L;
     private static final double CALM_HORIZONTAL_SPEED_MPS = 0.15;
 
+    private StormWatch watch;
     private GameplayWindSample lastSample = GameplayWindSample.ZERO;
     private Direction lastDirection = Direction.NORTH;
     private long lastSampleTick = -1L;
@@ -38,6 +41,7 @@ public class WindVaneBlockEntity extends BlockEntity {
     public void sampleNow(ServerLevel world, BlockState state) {
         Vec3 samplePos = new Vec3(worldPosition.getX() + 0.5, worldPosition.getY() + 1.4, worldPosition.getZ() + 0.5);
         GameplayWindSample sample = AeroMinecraftWindApi.sampleGameplay(world, samplePos, SamplePolicy.GAMEPLAY_SERVER_ONLY);
+        watch = AeroServerRuntime.stormWatchAt(world, worldPosition);
         lastSample = sample;
         lastSampleTick = world.getGameTime();
         if (!sample.hasFlow()) {
@@ -58,6 +62,10 @@ public class WindVaneBlockEntity extends BlockEntity {
             world.setBlock(worldPosition, state.setValue(WindVaneBlock.FACING, direction), 3);
         }
         setChanged();
+    }
+
+    public StormWatch watch() {
+        return watch;
     }
 
     public GameplayWindSample lastSample() {

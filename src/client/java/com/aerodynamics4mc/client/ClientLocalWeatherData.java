@@ -19,7 +19,11 @@ public final class ClientLocalWeatherData {
 
 	private volatile AeroLocalWeatherPacket latest;
 	private volatile long receivedGameTime;
+	private AeroLocalWeatherPacket previous;
+	private long transitionStart;
 	private long firstPacketTime;
+	private long curtainTick = Long.MIN_VALUE;
+	private RainFront front = RainFront.DRY;
 	private Downpour downpour;
 	private ClientLevel previewLevel;
 	private float stormVisualOverride = Float.NaN;
@@ -27,20 +31,34 @@ public final class ClientLocalWeatherData {
 
 	public void update(AeroLocalWeatherPacket packet) {
 		if (packet == null) {
+			previous = null;
+			curtainTick = Long.MIN_VALUE;
 			latest = null;
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();
 		ClientLevel world = minecraft == null ? null : minecraft.level;
-		receivedGameTime = world == null ? 0L : world.getGameTime();
-		if (latest == null || !java.util.Objects.equals(packet.getDimensionType(), latest.getDimensionType())) {
-			firstPacketTime = receivedGameTime;
+		long now = world == null ? 0L : world.getGameTime();
+		var old = activePacket(world);
+		if (old == null || !java.util.Objects.equals(packet.getDimensionType(), old.getDimensionType())
+				|| packet.getServerTick() < old.getServerTick()) {
+			firstPacketTime = now;
+			curtainTick = Long.MIN_VALUE;
+			previous = null;
+		} else if (old.getServerTick() != packet.getServerTick() || old.getOriginCellX() != packet.getOriginCellX()
+				|| old.getOriginCellZ() != packet.getOriginCellZ()) {
+			// Reconstruct in world coordinates so a recenter never slides a shower with the player.
+			previous = old;
+			transitionStart = now;
 		}
+		receivedGameTime = now;
 		latest = packet;
 	}
 
 	public void clear() {
+		previous = null;
 		latest = null;
+		curtainTick = Long.MIN_VALUE;
 		receivedGameTime = 0L;
 		clearStormVisualOverride();
 	}
@@ -94,7 +112,8 @@ public final class ClientLocalWeatherData {
 		if (packet == null || !contains(packet, x, z)) return 0;
 		float rain = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_PRECIPITATION);
 		float cloud = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_CLOUD_WATER);
-		float cover = Math.max(smoothstep(0.08f, 0.85f, rain),0.52f*smoothstep(0.18f,0.95f,cloud));
+		// Falling water still shades the sky as suspended liquid is depleted.
+		float cover = Math.max(smoothstep(0.06f, 0.86f, rain), 0.74f * smoothstep(0.28f, 0.88f, cloud + rain * 0.65f));
 		return Math.max(0, cover * fieldFade(world) - world.getRainLevel(1.0f));
 	}
 
@@ -155,6 +174,35 @@ public final class ClientLocalWeatherData {
 		long remainingTicks = Math.max(0L, stormVisualOverrideUntil - now);
 		return String.format(java.util.Locale.ROOT, "Cinematic storm visual override %.2f is active for %d s", override, (remainingTicks + 19L) / 20L);
 	}
+
+	record RainFront(float intensity, float wash, Vec3 direction) {
+		static final RainFront DRY = new RainFront(0, 0, Vec3.ZERO);
+	}
+
+    /** Rain on the horizon is audible even when the listener and the near ring are dry. */
+    RainFront rainFront(ClientLevel world, Vec3 eye) {
+        long now = world.getGameTime();
+        if (curtainTick == now) return front;
+        curtainTick = now;
+        var packet = activePacket(world);
+        if (packet == null || downpour(world) != null || activeStormVisualOverride(world) > 0)
+            return front = RainFront.DRY;
+        int reach = WeatherView.horizon(Minecraft.getInstance().options.getEffectiveRenderDistance());
+        var bearing = new WeatherView.RainBearing();
+        for (int ring = 0; ring < 3; ++ring) {
+            int radius = ring == 0 ? Math.min(44, reach - 4) : ring == 1 ? 90 : Math.min(180, reach - 8);
+            if (radius >= reach || (ring == 2 && radius < 112)) continue;
+            int count = 8 + 4 * ring;
+            for (int k = 0; k < count; k++) {
+                double angle = (k + ring * 0.375) * (2 * Math.PI / count);
+                double dx = radius * Math.cos(angle), dz = radius * Math.sin(angle);
+                BlockPos pos = BlockPos.containing(eye.x + dx, eye.y, eye.z + dz);
+                if (!contains(packet, pos.getX(), pos.getZ()) || !world.isLoaded(pos)) continue;
+                bearing.add(dx, dz, rainAt(world, pos));
+            }
+        }
+        return front = bearing.result();
+    }
 
 	/** Surface dust needs the candidate column, not the strongest shower near the camera. */
 	public float precipitationIntensityAt(ClientLevel world, BlockPos pos) {
@@ -294,7 +342,39 @@ public final class ClientLocalWeatherData {
 		return Mth.clamp(maxValue, 0.0f, 1.0f);
 	}
 
+	/** Only the display contrast changes. Preserve the dry cutoff. */
+	static float visibleRain(float rain) {
+		if (rain <= MIN_VISIBLE_PRECIPITATION) return rain;
+		return rain + (rain - MIN_VISIBLE_PRECIPITATION) * (1 - rain);
+	}
+
+    // The cloud mesh needs suspended and falling water separately.
+    float skyAt(ClientLevel world, int x, int z, int channel) {
+        var packet = activePacket(world);
+        if (packet == null || !contains(packet, x, z)) return 0;
+        return sampleChannel(packet, x, z, channel) * fieldFade(world);
+    }
+
+	float cloudAt(ClientLevel world, int x, int z) {
+		var packet = activePacket(world);
+		if (packet == null || !contains(packet, x, z)) return 0;
+		float cloud = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_CLOUD_WATER);
+		float rain = sampleChannel(packet, x, z, AeroLocalWeatherPacket.CH_PRECIPITATION);
+		return fieldFade(world) * Math.min(1, cloud + 0.75f * rain);
+	}
+
 	private float sampleChannel(AeroLocalWeatherPacket packet, int blockX, int blockZ, int channel) {
+		float value = sampleRaw(packet, blockX, blockZ, channel);
+		var old = previous;
+		if (old != null && packet == latest && contains(old, blockX, blockZ)) {
+			long age = clientGameTime(null) - transitionStart;
+			if (age < 0 || age >= 24) previous = null;
+			else value = Mth.lerp(smoothstep(0, 24, age), sampleRaw(old, blockX, blockZ, channel), value);
+		}
+		return channel == AeroLocalWeatherPacket.CH_PRECIPITATION ? visibleRain(value) : value;
+	}
+
+	private float sampleRaw(AeroLocalWeatherPacket packet, int blockX, int blockZ, int channel) {
 		int gridWidth = packet.getGridWidth();
 		if (channel < 0 || channel >= AeroLocalWeatherPacket.CHANNEL_COUNT || gridWidth <= 0) {
 			return 0.0f;

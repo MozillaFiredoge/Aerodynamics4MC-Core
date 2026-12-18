@@ -1,5 +1,6 @@
 package com.aerodynamics4mc.officialcontent.client;
 import net.minecraft.client.Minecraft;
+import com.aerodynamics4mc.vehicle.GlideSample;
 
 public final class AeroContentClient {
 	private static final AeroContentClient INSTANCE = new AeroContentClient();
@@ -21,12 +22,14 @@ public final class AeroContentClient {
 	}
 
 	public void onClientTick(Minecraft minecraft) {
+		if (!minecraft.isPaused()) GlideSample.clientTick(minecraft.player);
 		sailing.tick(minecraft);
 		windPresenceManager.onClientTick(minecraft);
 		groundDustWindController.onClientTick(minecraft);
 	}
 
 	public void clear() {
+		GlideSample.clear();
 		sailing.clear();
 		windPresenceManager.clear();
 		groundDustWindController.clear();

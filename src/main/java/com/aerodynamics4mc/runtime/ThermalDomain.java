@@ -178,6 +178,10 @@ final class ThermalDomain {
         return frame(world,tick,radiation,surfaces);
     }
 
+    // Read on the coordinator, at the same instant as the published frame.
+    double coldHead(int i) { return air.front(i); }
+    double outflowSpeed(int i) { return air.strength(i); }
+
     private Frame frame(ServerLevel world, long tick, double radiation, SeedTerrainProvider.TerrainSample[] surfaces) {
         int x = centerX, z = centerZ;
         Column[] columns = new Column[width*width];
@@ -286,7 +290,7 @@ final class ThermalDomain {
         air.write(out);
     }
 
-    void read(DataInput in) throws IOException {
+    void read(DataInput in, boolean withPool) throws IOException {
         if (in.readInt()!=width || in.readInt()!=spacing) throw new IOException("Unexpected weather grid layout");
         centerX=in.readInt();
         centerZ=in.readInt();
@@ -305,7 +309,7 @@ final class ThermalDomain {
             saved.put(key,o);
         }
         previous=Map.copyOf(saved);
-        air.read(in);
+        air.read(in,withPool);
         restored=true;
     }
 

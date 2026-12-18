@@ -1,3 +1,5 @@
+package com.aerodynamics4mc.client;
+
 import com.aerodynamics4mc.vehicle.SailingPhysics;
 import net.minecraft.world.phys.Vec3;
 
@@ -22,7 +24,11 @@ public final class SailingWindReplay {
 
     // Follow SailboatEntity.tick with automatic trim, fixed heading, no oars, no brake.
     // Flat water only. Wind sampled on the channel centreline, no steering corrections.
-    private static int crossing(Vec3[][] samples, int start, boolean reverse, float yaw) {
+    private static final class Passage {
+        boolean becameWeak, recovered;
+    }
+
+    private static int crossing(Vec3[][] samples, int start, boolean reverse, float yaw, Passage change) {
         Vec3 bow = SailingPhysics.forward(yaw);
         Vec3 port = new Vec3(bow.z, 0, -bow.x);
         Vec3 wind = Vec3.ZERO, sent = Vec3.ZERO, velocity = Vec3.ZERO;
@@ -30,7 +36,13 @@ public final class SailingWindReplay {
         double travel = 0, slip = 0;
         for (int tick = 0; tick < LIMIT; ++tick) {
             int block = Math.clamp(Math.round(travel), 0, LENGTH);
-            Vec3 local = samples[start + tick / STEP][reverse ? LENGTH - block : block];
+            int position = reverse ? LENGTH - block : block;
+            Vec3 local = samples[start + tick / STEP][position];
+            // Did the same point cross the threshold between departure and the boat reaching it?
+            boolean weak = samples[start][position].horizontalDistance() < CourseWind.LULL;
+            boolean now = local.horizontalDistance() < CourseWind.LULL;
+            change.becameWeak |= !weak && now;
+            change.recovered |= weak && !now;
             wind = SailingPhysics.sailingWind(wind, local, Vec3.ZERO, 1);
             if (wind == Vec3.ZERO || sent.distanceToSqr(wind) >= 0.003 * 0.003) {
                 sent = new Vec3((float) wind.x, 0, (float) wind.z);
@@ -48,7 +60,28 @@ public final class SailingWindReplay {
         return 0;
     }
 
-    private static void replay(Path dir, PrintWriter out) throws IOException {
+    private static Vec3[][] chart(Path dir) throws IOException {
+        Path path = dir.resolve("chart.csv");
+        if (!Files.isRegularFile(path)) return null;
+        var cells = new Vec3[DAY * 3][2];
+        for (String line : Files.readAllLines(path)) {
+            if (line.startsWith("tick,")) continue;
+            String[] row = line.split(",");
+            int tick = Integer.parseInt(row[0]) / STEP;
+            int column = switch (row[1]) {
+                case "r0" -> 0;
+                case "r64" -> 1;
+                default -> throw new IOException("Unknown map sample " + row[1]);
+            };
+            cells[tick][column] = new Vec3(Float.parseFloat(row[2]), 0, Float.parseFloat(row[3]));
+        }
+        for (int i = DAY; i < cells.length; i++) {
+            if (cells[i][0] == null || cells[i][1] == null) throw new IOException("Missing chart in " + dir);
+        }
+        return cells;
+    }
+
+    private static void replay(Path dir, PrintWriter out, PrintWriter checks) throws IOException {
         String seed = null;
         Vec3 start = null, end = null;
         for (String line : Files.readAllLines(dir.resolve("sites.csv"))) {
@@ -77,23 +110,39 @@ public final class SailingWindReplay {
         for (var row : samples) {
             for (var wind : row) if (wind == null) throw new IOException("Missing sample in " + dir);
         }
+        Vec3[][] chart = chart(dir);
+        int dx = (int) (end.x - start.x) / LENGTH, dz = (int) (end.z - start.z) / LENGTH;
         for (boolean reverse : new boolean[]{false, true}) {
             Vec3 bow = reverse ? start.subtract(end) : end.subtract(start);
             float yaw = (float) Math.toDegrees(Math.atan2(-bow.x, bow.z));
             char direction = "NESW".charAt(compass(bow) / 2);
             for (int i = DAY; i + (LIMIT - 1) / STEP < samples.length; ++i) {
                 boolean go = depart(samples[i][reverse ? LENGTH : 0], bow);
-                int ticks = crossing(samples, i, reverse, yaw);
+                var change = new Passage();
+                int ticks = crossing(samples, i, reverse, yaw, change);
+                if (chart != null) {
+                    Vec3[] cells = chart[i];
+                    var course = CourseWind.read(reverse ? dx : 0, reverse ? dz : 0,
+                            reverse ? 0 : dx, reverse ? 0 : dz,
+                            (x, z) -> cells[x * dx + z * dz].x, (x, z) -> cells[x * dx + z * dz].z);
+                    double lowest = Double.POSITIVE_INFINITY;
+                    for (var value : samples[i]) lowest = Math.min(lowest, value.horizontalDistance());
+                    checks.println(seed + "," + i * STEP + "," + direction + "," + course.outward() + ","
+                            + course.returning() + "," + course.lullLocation() + "," + (lowest < CourseWind.LULL)
+                            + "," + change.becameWeak + "," + change.recovered + "," + ticks);
+                }
                 out.println(seed + "," + i * STEP + "," + direction + "," + (go ? 1 : 0) + "," + ticks);
             }
         }
     }
 
     public static void main(String[] args) throws IOException {
-        try (var out = new PrintWriter(Files.newBufferedWriter(Path.of(args[0])))) {
+        try (var out = new PrintWriter(Files.newBufferedWriter(Path.of(args[0])));
+             var checks = new PrintWriter(Files.newBufferedWriter(Path.of(args[0]).resolveSibling("course.csv")))) {
+            checks.println("seed,tick,direction,outward,returning,lull,water_lull,became_weak,recovered,crossing_ticks");
             out.println("seed,tick,direction,depart,crossing_ticks");
-            for (int i = 1; i < args.length; ++i) replay(Path.of(args[i]), out);
-            if (out.checkError()) throw new IOException("Writing " + args[0]);
+            for (int i = 1; i < args.length; ++i) replay(Path.of(args[i]), out, checks);
+            if (out.checkError() || checks.checkError()) throw new IOException("Writing " + args[0]);
         }
     }
 }

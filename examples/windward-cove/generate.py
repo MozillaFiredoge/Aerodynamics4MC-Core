@@ -138,7 +138,7 @@ def ground(x, z):
     return int(height[z + HALF, x + HALF])
 
 
-def terrain():
+def terrain(*, flight=False):
     global height
     z, x = np.mgrid[-HALF:HALF, -HALF:HALF]
 
@@ -185,8 +185,9 @@ def terrain():
         (48, 102, 28, 15, 77),
         (64, 107, 23, 17, 82),
         (24, 94, 6, 4, 65),
-        (-82, 61, 16, 12, 75),
-        (-92, 55, 16, 12, 80),
+        # Leave a water landing under the optional flight course.
+        (-82, 95 if flight else 61, 16, 12, 75),
+        (-92, 89 if flight else 55, 16, 12, 80),
         (99, 41, 23, 19, 72),
     ]:
         d = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2

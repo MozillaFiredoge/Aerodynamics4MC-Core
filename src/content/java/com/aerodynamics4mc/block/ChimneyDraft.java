@@ -113,6 +113,20 @@ public final class ChimneyDraft {
         return STILL;
     }
 
+    /** Only the open plume above the rim can carry a glider. It entrains still air over six blocks. */
+    public static double plumeAt(ServerLevel world, BlockPos pos) {
+        if (!air(world, pos)) return 0;
+        for (int y = 1; y <= MAX_HEIGHT + 6; y++) {
+            BlockPos below = pos.below(y);
+            if (air(world, below)) continue;
+            var stack = find(world, below);
+            if (stack == null) return 0;
+            int height = y - stack.height - 1;
+            return height < 0 || height >= 6 ? 0 : stack.speed * (1 - height / 6.0);
+        }
+        return 0;
+    }
+
     public static void tick(ServerLevel world, BlockPos fire) {
         var stack = find(world,fire);
         if (stack == null) return;

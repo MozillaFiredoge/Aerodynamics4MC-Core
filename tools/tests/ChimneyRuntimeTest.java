@@ -53,6 +53,11 @@ public final class ChimneyRuntimeTest {
         double speed = high.velocity().x;
         check(shortSpeed>0 && shortSpeed<2.5 && speed>2.5 && high.height()==height,"Invalid height response");
         check(ChimneyDraft.sample(world,fire.above(height+1)).velocity().y==speed,"Missing updraft");
+        var outlet = fire.above(height + 1);
+        check(ChimneyDraft.plumeAt(world, outlet) == speed && ChimneyDraft.plumeAt(world, outlet.above(3)) == speed * .5
+                && ChimneyDraft.plumeAt(world, outlet.above(6)) == 0, "Gliding plume did not decay above the outlet");
+        check(ChimneyDraft.plumeAt(world, outlet.below()) == 0 && ChimneyDraft.plumeAt(world, outlet.west()) == 0,
+                "Lift leaked into or beside the flue");
         check(ChimneyDraft.sample(world,inlet.west()).height()==0,"Draft reached outside mouth");
         probe.sampleNow(world,probe.getBlockState());
         int signal=probe.redstonePower();
@@ -78,6 +83,7 @@ public final class ChimneyRuntimeTest {
         world.setBlockAndUpdate(wall,stone);
         world.setBlockAndUpdate(fire,camp.setValue(BlockStateProperties.LIT,false));
         probe.sampleNow(world,probe.getBlockState());
+        check(ChimneyDraft.plumeAt(world, outlet) == 0, "Extinguished fire still gave lift");
         check(probe.redstonePower()==0 && ChimneyDraft.sample(world,inlet).height()==0,"Extinguished fire drove air");
         world.setBlockAndUpdate(fire,camp);
         check(ChimneyDraft.sample(world,inlet).velocity().x==speed,"Relighting changed geometry");

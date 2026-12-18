@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:story/smelt_iron",
+  "display": {
+    "icon": { "id": "minecraft:wheat" },
+    "title": { "translate": "advancement.aerodynamics4mc.greenhouse.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.greenhouse.description" },
+    "frame": "task"
+  },
+  "criteria": { "measured": { "trigger": "minecraft:impossible" } }
+}

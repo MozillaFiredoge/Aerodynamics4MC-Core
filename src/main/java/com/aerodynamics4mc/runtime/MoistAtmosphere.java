@@ -12,15 +12,23 @@ import java.util.Arrays;
  */
 final class MoistAtmosphere {
     static final double H = 520;
-    private static final double SURFACE_LAYER = 40;
+    private static final double SURFACE_LAYER = ColdPool.DEPTH;
     private static final double RHO = 1.12, MASS = RHO * H, CP = 1004, LV = 2.5e6;
     private static final double WATER_CAPACITY = 4_180_000, SURFACE_LOSS = 10;
     private static final double PEAK_SOLAR = 680;
-    private static final double UPPER_HPA = 940, DRY_COOLING = 9.81 * H / CP, SETTLING = 3.8 / H;
+    private static final double UPPER_HPA = 940, DRY_COOLING = 9.81 * H / CP, SETTLING = 5.2 / H;
     private static final double DIFFUSIVITY = 8, MAX_STEP = 4, MAX_OUTFLOW = 0.75;
+    // Mixing ratios (kg / kg). Tunable bulk warm-rain closure, not a droplet spectrum.
+    private static final double CLOUD_THRESHOLD = 0.000325, COLLECTOR_SCALE = 0.000025;
     private static final double RAIN_ENTRAINMENT = 0.096;
     private final int width, n;
     private final double dx, diffusion;
+    private final ColdPool pool;
+    // A parcel entrains ambient air as it leaves the ground. Keep one
+    // quarter of the surface temperature excess at the inversion.
+    private static final double PLUME_FRACTION = 0.25, MIN_STABILITY_K = 0.35;
+    private final double[] warmth;
+    private final double[] layerU, layerV;
     // Lower air enters the upper slab at a positive exchange rate. A matching
     // horizontal return flux closes every column without an external mass source.
     private final double[] u, v, exchange, pressure, tmp, work;
@@ -56,6 +64,10 @@ final class MoistAtmosphere {
         skinBuoyancy = new double[n];
         dx = spacing;
         diffusion = DIFFUSIVITY / (dx * dx);
+        pool = new ColdPool(width, dx);
+        warmth = new double[n];
+        layerU = new double[n];
+        layerV = new double[n];
         u = new double[n];
         v = new double[n];
         exchange = new double[n];
@@ -75,7 +87,7 @@ final class MoistAtmosphere {
         drag = new double[n];
         rate = new double[n];
         freeVapour = new double[n];
-        fields = new double[][] {land, sea, soil, u, v, theta, vapour, cloud, rain};
+        fields = new double[][] {land, sea, soil, u, v, theta, vapour, cloud, rain, pool.b, pool.bx, pool.bz};
     }
 
     // A moving grid preserves the interior by world coordinate. At a newly
@@ -95,9 +107,10 @@ final class MoistAtmosphere {
                 boolean edge = (field == u && (i == 0 || i+x <= 0 || i+x >= width))
                         || (field == v && (j == 0 || j+z <= 0 || j+z >= width));
                 // Soil stays attached to the ground. A copied edge estimate
-                // must never plant a duplicate wet patch outside the window.
-                boolean newSoil = field==soil && (i+x<0 || i+x>=width || j+z<0 || j+z>=width);
-                work[dest] = edge || newSoil ? 0 : field[from];
+                // must never plant a duplicate wet patch or cold front outside the window.
+                boolean attached = field==soil || field==pool.b || field==pool.bx || field==pool.bz;
+                boolean clear = attached && (i+x<0 || i+x>=width || j+z<0 || j+z>=width);
+                work[dest] = edge || clear ? 0 : field[from];
                 if (field.length > n) work[dest+n] = field[from+n];
             }
             System.arraycopy(work, 0, field, 0, field.length);
@@ -112,7 +125,7 @@ final class MoistAtmosphere {
     // properties from the terrain and restart the two ledgers on re-entry.
     record ColumnState(long tick, double land, double sea, double soil, double u, double v,
                        double t0, double t1, double q0, double q1, double c0, double c1,
-                       double r0, double r1, double rate) {
+                       double r0, double r1, double rate, double head, double mx, double mz) {
         void write(DataOutput out) throws IOException {
             out.writeLong(tick);
             out.writeDouble(land);
@@ -129,22 +142,26 @@ final class MoistAtmosphere {
             out.writeDouble(r0);
             out.writeDouble(r1);
             out.writeDouble(rate);
+            out.writeDouble(head);
+            out.writeDouble(mx);
+            out.writeDouble(mz);
         }
 
-        static ColumnState read(DataInput in) throws IOException {
+        static ColumnState read(DataInput in, boolean withPool) throws IOException {
             long tick = in.readLong();
             if (tick<0) throw new IOException("Invalid weather time");
             return new ColumnState(tick,readValue(in,150,420),readValue(in,150,420),
                     readValue(in,0,SOIL_CAPACITY_MM),readValue(in,-200,200),readValue(in,-200,200),
                     readValue(in,150,420),readValue(in,150,420),readValue(in,0,1),readValue(in,0,1),
                     readValue(in,0,1),readValue(in,0,1),readValue(in,0,1),readValue(in,0,1),
-                    readValue(in,0,1e6));
+                    readValue(in,0,1e6), withPool ? readValue(in,0,ColdPool.MAX_HEAD) : 0,
+                    withPool ? readValue(in,-1e7,1e7) : 0, withPool ? readValue(in,-1e7,1e7) : 0);
         }
     }
 
     ColumnState sleep(int i, long tick) {
         return new ColumnState(tick,land[i],sea[i],soil[i],u[i],v[i],theta[i],theta[i+n],
-                vapour[i],vapour[i+n],cloud[i],cloud[i+n],rain[i],rain[i+n],rate[i]);
+                vapour[i],vapour[i+n],cloud[i],cloud[i+n],rain[i],rain[i+n],rate[i],pool.b[i],pool.bx[i],pool.bz[i]);
     }
 
     private static double blend(double background, double value, double memory) {
@@ -171,6 +188,9 @@ final class MoistAtmosphere {
         rain[i] = blend(rain[i],past.r0,fast);
         rain[i+n] = blend(rain[i+n],past.r1,fast);
         rate[i] = past.rate*fast;
+        pool.b[i] = past.head*fast;
+        pool.bx[i] = past.mx*fast*fast;
+        pool.bz[i] = past.mz*fast*fast;
     }
 
     // The overlap of two moving windows represents the same air twice.
@@ -191,6 +211,9 @@ final class MoistAtmosphere {
         if (dest>=width && from>=source.width) u[dest]=source.u[from];
         if (dest%width!=0 && from%source.width!=0) v[dest]=source.v[from];
         rate[dest]=source.rate[from];
+        pool.b[dest] = source.pool.b[from];
+        pool.bx[dest] = source.pool.bx[from];
+        pool.bz[dest] = source.pool.bz[from];
     }
 
     void finishHalo() {
@@ -208,6 +231,10 @@ final class MoistAtmosphere {
     }
 
     private void updateExchange() {
+        pool.refresh();
+        if (pool.active()) layerFaces(u,v,0);
+        double[] u = pool.active() ? layerU : this.u;
+        double[] v = pool.active() ? layerV : this.v;
         for (int i=0;i<n;i++) {
             exchange[i] = (u[i]-(i+width<n?u[i+width]:0)+v[i]-(i%width+1<width?v[i+1]:0))/dx;
         }
@@ -253,6 +280,7 @@ final class MoistAtmosphere {
             diagnosePressure();
             return;
         }
+        feedingArea();
         Arrays.fill(rate,0);
         double span = seconds;
         while (seconds > 1e-8) {
@@ -270,6 +298,7 @@ final class MoistAtmosphere {
             }
             System.arraycopy(work, 0, u, 0, n);
             System.arraycopy(work, n, v, 0, n);
+            if (pool.active()) pool.advance(dt,u,v,drag,elevation);
             advect(theta,dt,false);
             advect(vapour,dt,false);
             advect(cloud,dt,false);
@@ -298,12 +327,45 @@ final class MoistAtmosphere {
                 theta[n+i] += dTheta;
                 upperHeat += MASS*(CP*dTheta+LV*dq);
                 condense(i,dt,0,1000);
-                condense(i+n,dt,DRY_COOLING,UPPER_HPA);
+                // Only sustained surface heating under a converging column
+                // permits ascent beyond the usual upper-slab midpoint.
+                double rise = 0;
+                if (warmth[i]>0 && exchange[i]>0) {
+                    double stability = Math.max(MIN_STABILITY_K,theta[i+n]-theta[i]);
+                    // w/N bounds penetration into stable air. Use the smaller
+                    // grid dimension for the overturning length, never a full
+                    // slab of vertical speed concentrated in one narrow cell.
+                    double w = Math.min(dx,H) * exchange[i];
+                    double penetration = w*Math.sqrt(H*theta[i]/(9.81*stability));
+                    rise = Math.min(H*.5, Math.min(penetration,H*warmth[i]/stability));
+                }
+                if (rise>0) condense(i+n,dt,DRY_COOLING+9.81*rise/CP,UPPER_HPA*Math.exp(-rise/8300));
+                else condense(i+n,dt,DRY_COOLING,UPPER_HPA);
             }
+            if (pool.active()) pool.refresh();
             seconds -= dt;
         }
         diagnosePressure();
         if (span > 0) for (int i=0; i<n; ++i) rate[i] *= 3600/span;
+    }
+
+    // Average the supply of warm air over a patch about one slab deep
+    // in both directions, once per weather interval. Clipped at the edge.
+    private void feedingArea() {
+        int radius = (int)(H/(2*dx));
+        for (int i=0;i<n;i++) tmp[i] = PLUME_FRACTION*(surface(i) - theta[i]) - Math.max(MIN_STABILITY_K,theta[n+i]-theta[i]);
+        for (int x=0; x<width; x++) for (int z=0; z<width; z++) {
+            int a = Math.max(0,z-radius), c = Math.min(width-1,z+radius);
+            double sum = 0;
+            for (int j=a; j<=c; j++) sum += tmp[x*width+j];
+            work[x*width+z] = sum/(c-a+1);
+        }
+        for (int x=0; x<width; x++) for (int z=0; z<width; z++) {
+            int a = Math.max(0,x-radius), c = Math.min(width-1,x+radius);
+            double sum = 0;
+            for (int j=a; j<=c; j++) sum += work[j*width+z];
+            warmth[x*width+z] = sum/(c-a+1);
+        }
     }
 
     // Mixing length estimate for unresolved turbulence. Use the speed
@@ -366,21 +428,36 @@ final class MoistAtmosphere {
         return (old + dt*(upslope-gradient)) / (1 + dt*(0.5*(drag[a]+drag[b]) + Math.abs(old)/230));
     }
 
+    // Only the shallow fraction of the low slab participates in the cold
+    // current. Use that same volume flux for convergence, every transported
+    // field and the compensating upper return flow.
+    private void layerFaces(double[] x, double[] z, int offset) {
+        for (int i=0;i<n;i++) {
+            layerU[i] = i<width ? 0 : x[i]+pool.faceX(i);
+            layerV[i] = i%width==0 ? 0 : z[i+offset]+pool.faceZ(i);
+        }
+    }
+
     private double momentum(double dt) {
         for (int i = 0; i < n; ++i) {
             work[i] = i < width ? 0 : face(u[i],i-width,i,dt);
             work[i+n] = i%width == 0 ? 0 : face(v[i],i-1,i,dt);
         }
         double peak = 0;
+        boolean current = pool.active();
+        if (current) layerFaces(work,work,n);
+        double[] x = current ? layerU : work, z = current ? layerV : work;
+        int offset = current ? 0 : n;
         for (int i = 0; i < n; ++i) {
-            double west = work[i], east = i+width<n ? work[i+width] : 0;
-            double north = work[i+n], south = i%width+1<width ? work[i+n+1] : 0;
+            double west = x[i], east = i+width<n ? x[i+width] : 0;
+            double north = z[i+offset], south = i%width+1<width ? z[i+offset+1] : 0;
             exchange[i] = ((west-east)+(north-south))/dx;
             // Sum of absolute normal fluxes bounds outflow in both layers.
             double speed = Math.abs(west)+Math.abs(east)+Math.abs(north)+Math.abs(south);
             peak = Math.max(peak,speed/dx+Math.abs(exchange[i]));
         }
-        return peak + 4*diffusion + SETTLING;
+        double transport = peak + 4*diffusion + SETTLING;
+        return current ? Math.max(transport, pool.courantRate(work)) : transport;
     }
 
     private void flux(double[] q, int a, int b, double velocity, double dt) {
@@ -390,6 +467,8 @@ final class MoistAtmosphere {
     }
 
     private void advect(double[] q, double dt, boolean settling) {
+        double[] u = pool.active() ? layerU : this.u;
+        double[] v = pool.active() ? layerV : this.v;
         System.arraycopy(q,0,work,0,2*n);
         for (int i = 0; i < n; ++i) {
             if (i >= width) {
@@ -467,10 +546,16 @@ final class MoistAtmosphere {
         vapour[a] -= dq;
         cloud[a] += dq;
         if (cloud[a] < 0) {
+            if (a < n) pool.evaporate(a, -cloud[a], theta[a], LV/CP);
             rain[a] += cloud[a];
             cloud[a] = 0;
         }
-        double converted = Math.max(0,cloud[a]-0.00015)*(1-Math.exp(-dt/150));
+        // Autoconversion seeds rain. As the population of falling collectors
+        // grows, it sweeps up even sub-threshold liquid. Take the second
+        // fraction from the remainder so no step can spend the same water twice.
+        double collector = rain[a] / (rain[a] + COLLECTOR_SCALE);
+        double converted = Math.max(0, cloud[a] - CLOUD_THRESHOLD) * -Math.expm1(-dt / 50);
+        converted += (cloud[a] - converted) * -Math.expm1(-dt * collector * collector / 58);
         cloud[a] -= converted;
         rain[a] += converted;
     }
@@ -526,6 +611,9 @@ final class MoistAtmosphere {
                         + mix(rain,dest,parent.rain,from,parent.width,a,b,weight);
                 lateral += MASS*dq/n;
             }
+            mix(pool.b,i,parent.pool.b,j,parent.width,a,b,weight);
+            mix(pool.bx,i,parent.pool.bx,j,parent.width,a,b,weight);
+            mix(pool.bz,i,parent.pool.bz,j,parent.width,a,b,weight);
             // u and v live on west and north faces, not at cell centres.
             double offset=0.5*(1-ratio);
             if (x>0 && ix+2<parent.width) {
@@ -537,9 +625,7 @@ final class MoistAtmosphere {
                 mix(v,i,parent.v,j+(int)fz,parent.width,a,fz-(int)fz,weight);
             }
         }
-        for (int i=0;i<n;i++) {
-            exchange[i] = (u[i]-(i+width<n?u[i+width]:0)+v[i]-(i%width+1<width?v[i+1]:0))/dx;
-        }
+        updateExchange();
         diagnosePressure();
     }
 
@@ -607,6 +693,10 @@ final class MoistAtmosphere {
     }
 
     void read(DataInput in) throws IOException {
+        read(in,true);
+    }
+
+    void read(DataInput in, boolean withPool) throws IOException {
         heatStarted = false;
         initialWater = readValue(in,0,1e6);
         evaporated = readValue(in,0,1e12);
@@ -622,17 +712,28 @@ final class MoistAtmosphere {
             boolean speed = field==u || field==v;
             double min = temperature?150:speed?-200:0;
             double max = temperature?420:speed?200:field==soil?SOIL_CAPACITY_MM:1;
+            if (field==pool.b || field==pool.bx || field==pool.bz) {
+                if (!withPool) {
+                    Arrays.fill(field,0);
+                    continue;
+                }
+                min = field==pool.b ? 0 : -1e7;
+                max = field==pool.b ? ColdPool.MAX_HEAD : 1e7;
+            }
             for (int i=0;i<field.length;i++) field[i]=readValue(in,min,max);
         }
         for (int i=0;i<n;i++) exchange[i]=readValue(in,-20,20);
         for (int i=0;i<n;i++) rate[i]=readValue(in,0,1e6);
+        pool.refresh();
         if (budget().error()>1e-5) throw new IOException("Invalid water ledger");
     }
 
     double soilMm(int i) { return soil[i]; }
-    double air(int i) { return theta[i]; }
+    double air(int i) { return pool.temperature(i,theta[i]); }
     double surface(int i) { return land[i]*(1-water[i])+sea[i]*water[i]; }
-    double humidity(int i) { return Math.min(1,vapour[i]/saturation(theta[i],1000)); }
+    double humidity(int i) { return Math.min(1,vapour[i]/saturation(air(i),1000)); }
+    // The watch is an observation of stored liquid, not a forecast.
+    static final double WATCH_MM = 0.8 * MASS * CLOUD_THRESHOLD;
     double cloudMm(int i) { return MASS*(cloud[i]+cloud[i+n]); }
     double rainRate(int i) { return rate[i]; }
     double pressure(int i) { return pressure[i]; }
@@ -654,8 +755,10 @@ final class MoistAtmosphere {
         return (1-water[i])*Math.copySign(Math.sqrt(Math.abs(work)),work)*(alongX?sx:sz)/slope;
     }
 
-    double surfaceEast(int i) { return east(i)+skinFlow(i,true); }
-    double surfaceSouth(int i) { return south(i)+skinFlow(i,false); }
+    double front(int i) { return pool.b[i]; }
+    double strength(int i) { return Math.hypot(pool.east(i),pool.south(i)); }
+    double surfaceEast(int i) { return east(i) + skinFlow(i,true) + pool.east(i); }
+    double surfaceSouth(int i) { return south(i) + skinFlow(i,false) + pool.south(i); }
 
     double east(int i) { return 0.5*(u[i]+(i+width<n ? u[i+width] : 0)); }
     double south(int i) { return 0.5*(v[i]+(i%width+1<width ? v[i+1] : 0)); }

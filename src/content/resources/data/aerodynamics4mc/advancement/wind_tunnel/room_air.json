@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:story/smelt_iron",
+  "display": {
+    "icon": { "id": "aerodynamics4mc:room_gauge" },
+    "title": { "translate": "advancement.aerodynamics4mc.room_air.title" },
+    "description": { "translate": "advancement.aerodynamics4mc.room_air.description" },
+    "frame": "task"
+  },
+  "criteria": { "measured": { "trigger": "minecraft:impossible" } }
+}

@@ -12,7 +12,7 @@ if not classpath_file.exists():
 classpath = classpath_file.read_text().splitlines()[1]
 classpath += ":" + str(next((dev / "artifacts").glob("neoforge-*-merged.jar")))
 with tempfile.TemporaryDirectory(prefix="a4mc-wind-client-") as work:
-    tests = ["Wind40ClientContractTest", "WindPresenceClientContractTest", "DownpourClientContractTest"]
+    tests = ["Wind40ClientContractTest", "WindPresenceClientContractTest", "DownpourClientContractTest", "MapWindClientContractTest"]
     subprocess.run(["javac", "-proc:none", "-cp", classpath, "-d", work,
                     *(str(root / f"tools/tests/{test}.java") for test in tests)], check=True)
     for test in tests:

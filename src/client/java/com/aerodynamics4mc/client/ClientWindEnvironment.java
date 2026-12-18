@@ -52,6 +52,7 @@ public final class ClientWindEnvironment {
     private long listenerTick;
     private long surroundingsTick;
     private BlockPos surroundingsOrigin;
+    private Vec3 canopy;
 
     ClientWindEnvironment(AeroVisualizer visualizer, ClientLocalWeatherData weather) {
         this.visualizer = visualizer;
@@ -60,6 +61,7 @@ public final class ClientWindEnvironment {
 
     public void clear() {
         listener = null;
+        canopy = null;
         level = null;
         preview = null;
         exposure.clear();
@@ -118,7 +120,7 @@ public final class ClientWindEnvironment {
                     + Math.max(0.0, Math.sin(world.getGameTime() * 0.11 + position.x * 0.035 + position.z * 0.021)) * 0.14);
             return new Flow(mean.add(gust), gust, 1.2f + intensity * 2.4f);
         }
-        return visualizer.presentationFlow(world.dimension().identifier(), position, policy);
+        return visualizer.sceneryFlow(world.dimension().identifier(), position, policy);
     }
 
     /** Smoke, dust and motes sample their own positions, including when seen through a closed window. */
@@ -128,11 +130,19 @@ public final class ClientWindEnvironment {
         return wind.scale(exposure.particle(world, position, wind));
     }
 
+    boolean passingWind() {
+        return visualizer.passingWind();
+    }
+
+    float decorationExposure(ClientLevel world, Vec3 position, Vec3 wind) {
+        return decorations.particle(world, position, wind);
+    }
+
     // Keep scenery probes separate so a forest never consumes the smoke budget.
     Vec3 decorationWindAt(ClientLevel world, Vec3 position) {
         enter(world);
         Vec3 wind = outdoorFlow(world, position, SamplePolicy.CLIENT_LOCAL_PREFERRED).velocity();
-        return wind.scale(decorations.particle(world, position, wind));
+        return wind.scale(decorationExposure(world, position, wind));
     }
 
     public Listener listener(Minecraft minecraft) {
@@ -203,7 +213,12 @@ public final class ClientWindEnvironment {
         }
     }
 
-    private static Surroundings scan(ClientLevel world, BlockPos head) {
+    Vec3 canopy() {
+        return canopy;
+    }
+
+    private Surroundings scan(ClientLevel world, BlockPos head) {
+        double leafX = 0, leafY = 0, leafZ = 0;
         int leaves = 0, plants = 0, soft = 0, sand = 0, water = 0, wood = 0;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = -6; x <= 6; x += 2) {
@@ -220,6 +235,9 @@ public final class ClientWindEnvironment {
                         continue;
                     }
                     if (state.is(BlockTags.LEAVES)) {
+                        leafX += cursor.getX() + 0.5;
+                        leafY += cursor.getY() + 0.5;
+                        leafZ += cursor.getZ() + 0.5;
                         leaves++;
                     } else if (isWindResponsivePlant(state)) {
                         plants++;
@@ -238,6 +256,7 @@ public final class ClientWindEnvironment {
                 }
             }
         }
+        canopy = leaves == 0 ? null : new Vec3(leafX / leaves, leafY / leaves, leafZ / leaves);
         return new Surroundings(Math.min(1, leaves / 24f), Math.min(1, plants / 12f),
                 Math.min(1, soft / 28f), Math.min(1, sand / 22f),
                 Math.min(1, water / 24f) * (0.5f + 0.5f * Math.min(1, wood / 8f)));

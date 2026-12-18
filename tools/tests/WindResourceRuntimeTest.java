@@ -3,6 +3,7 @@ package com.aerodynamics4mc.runtime;
 import com.aerodynamics4mc.api.GameplayWindSample;
 import com.aerodynamics4mc.api.SamplePolicy;
 import com.aerodynamics4mc.block.WindTurbineProbeBlockEntity;
+import com.aerodynamics4mc.network.packet.AeroMesoscaleMapPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
@@ -10,6 +11,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -76,6 +79,13 @@ public final class WindResourceRuntimeTest {
         var outer = SurfaceSurvey.reduce(tiles, 256);
         var inner = SurfaceSurvey.reduce(tiles, 64);
         var state = new WeatherCheckpoint.Domains();
+        Path voyages = Path.of("voyages");
+        WeatherCheckpoint recorder = null;
+        if (label.equals("base") && Boolean.getBoolean("a4mc.test.sailing")) {
+            Files.createDirectories(voyages);
+            recorder = new WeatherCheckpoint(voyages.resolve("atmosphere.bin"),
+                    world.dimension().location().toString(), world.getSeed());
+        }
         var provider = new WorldgenSeedTerrainProvider();
         var grid = new MesoscaleGrid(AeroServerRuntime.MESOSCALE_MET_CELL_SIZE_BLOCKS,
                 AeroServerRuntime.MESOSCALE_MET_RADIUS_CELLS, AeroServerRuntime.MESOSCALE_MET_LAYER_HEIGHT_BLOCKS,
@@ -90,12 +100,40 @@ public final class WindResourceRuntimeTest {
         long started = System.nanoTime();
         double worstSeam = 0, channelPeak = 0;
         boolean seam = world.getSeed() == 6 && label.equals("base");
-        try {
+        try (PrintWriter chart = recorder == null ? null : new PrintWriter("chart.csv")) {
+            Method pack = null;
+            if (chart != null) {
+                chart.println("tick,site,east,south");
+                pack = AeroServerRuntime.class.getDeclaredMethod("buildMeteorologicalMapLayer",
+                        MesoscaleGrid.Snapshot.class, int.class);
+                pack.setAccessible(true);
+            }
             for (int tick = 0; tick < DAY * days; tick += STEP) {
                 double flux = WorldWeather.Engine.radiation(tick, true);
                 var coarse = state.coarse().refresh(world, focus, tick, .05f, flux, provider, outer);
                 var frame = state.local().refresh(world, focus, tick, .05f, flux, provider, inner, state.coarse());
                 grid.refreshThermal(world, frame);
+                if (chart != null && tick >= DAY && sites.getLast().id.equals("r64")) {
+                    // Record the two actual map cells independently of the 65 water samples.
+                    // The land survey at each cell centre may sit on a different vertical layer.
+                    var snap = grid.snapshotAt(focus);
+                    int layer = Math.clamp(Math.floorDiv(world.getSeaLevel() - snap.verticalBaseY(),
+                            snap.layerHeightBlocks()), 0, snap.activeLayers() - 1);
+                    var packed = (short[]) pack.invoke(AeroServerRuntime.getInstance(), snap, layer);
+                    for (int index : new int[]{sites.size() - 65, sites.size() - 1}) {
+                        var site = sites.get(index);
+                        int x = Math.floorDiv(site.pos.getX(), snap.cellSizeBlocks()) - snap.centerCellX() + snap.radiusCells();
+                        int z = Math.floorDiv(site.pos.getZ(), snap.cellSizeBlocks()) - snap.centerCellZ() + snap.radiusCells();
+                        int base = (x * snap.gridWidth() + z) * AeroMesoscaleMapPacket.CHANNEL_COUNT;
+                        float range = AeroMesoscaleMapPacket.HORIZONTAL_WIND_RANGE_MPS;
+                        chart.println(tick + "," + site.id + ","
+                                + packed[base + AeroMesoscaleMapPacket.CH_WIND_X] / 32767f * range + ","
+                                + packed[base + AeroMesoscaleMapPacket.CH_WIND_Z] / 32767f * range);
+                    }
+                }
+                if (recorder != null && tick >= DAY && tick % (8 * STEP) == 0) {
+                    Files.write(voyages.resolve(tick + ".bin"), recorder.encode(state));
+                }
                 for (var field : List.of(coarse, frame)) {
                     error = Math.max(error, field.budget().error());
                     heat = Math.max(heat, Math.abs(field.heat().residual()));
@@ -131,6 +169,7 @@ public final class WindResourceRuntimeTest {
             }
             System.out.printf(java.util.Locale.ROOT, "RESOURCE %s ms/frame=%.3f%n", label,
                     (System.nanoTime()-started)*1e-6*STEP/(days*DAY));
+            if (chart != null && chart.checkError()) throw new AssertionError("Chart write");
             if (seam) {
                 System.out.println("RESOURCE seed6 maxJump=" + worstSeam + " peakAtWater=" + channelPeak);
                 if (!(worstSeam < 0.15 && channelPeak > 0.2)) throw new AssertionError("Open river seam");

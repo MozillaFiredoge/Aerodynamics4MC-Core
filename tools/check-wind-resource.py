@@ -126,8 +126,10 @@ def replay(servers, output):
     classes = output / "classes"
     classes.mkdir(exist_ok=True)
     subprocess.run(["javac", "-proc:none", "--release", "21", "-cp", cp, "-d", classes,
+                    ROOT / "src/client/java/com/aerodynamics4mc/client/CourseWind.java",
                     ROOT / "tools/tests/SailingWindReplay.java"], check=True, cwd=output)
-    subprocess.run(["java", "-Xmx192m", "-cp", str(classes) + os.pathsep + cp, "SailingWindReplay",
+    subprocess.run(["java", "-Xmx192m", "-cp", str(classes) + os.pathsep + cp,
+                    "com.aerodynamics4mc.client.SailingWindReplay",
                     "trips.csv", *servers], check=True, cwd=output)
     routes = defaultdict(list)
     with (output / "trips.csv").open() as data:
@@ -152,6 +154,51 @@ def repeat(trips):
 def sail(rows):
     return dict(trials=len(rows), wins=sum(t > 0 for _, t in rows), departures=sum(go for go, _ in rows),
                 hits=sum(go and t > 0 for go, t in rows), off_course=sum(t < 0 for _, t in rows))
+
+
+def round_trips(seed, routes):
+    """An independent return from rest, after unloading for ten seconds at 20 TPS."""
+    departures = fast = cutoff = home = 0
+    for direction, reverse in zip("NESW", "SWNE"):
+        outward = routes.get((seed, direction), ())
+        if not outward:
+            continue
+        inward = routes[seed, reverse]
+        if len(outward) != len(inward):
+            raise ValueError(f"Unpaired crossings for seed {seed}")
+        departures += len(outward)
+        for i, (_, ticks) in enumerate(outward):
+            if ticks <= 0:
+                continue
+            fast += 1
+            start = i + (ticks + 200 + STEP - 1) // STEP
+            if start >= len(inward):
+                cutoff += 1
+            elif inward[start][1] > 0:
+                home += 1
+    return dict(seed=seed, departures=departures, fast_out=fast, end_of_log=cutoff,
+                paired=fast - cutoff, fast_back=home, miss_back=fast - cutoff - home)
+
+
+def course_checks(output):
+    """Count each departure field once for the spatial comparison. Time changes are per boat."""
+    totals = {}
+    with (output / "course.csv").open() as data:
+        for sample in csv.DictReader(data):
+            row = totals.setdefault(sample["seed"], dict(seed=sample["seed"], fields=0, water_lull=0,
+                                    chart_lull=0, false_alarm=0, missed=0, boats=0, became_weak=0, recovered=0))
+            if sample["direction"] in ("E", "S"):
+                water = sample["water_lull"] == "true"
+                chart = sample["lull"] != "none"
+                row["fields"] += 1
+                row["water_lull"] += water
+                row["chart_lull"] += chart
+                row["false_alarm"] += chart and not water
+                row["missed"] += water and not chart
+            row["boats"] += 1
+            row["became_weak"] += sample["became_weak"] == "true"
+            row["recovered"] += sample["recovered"] == "true"
+    return list(totals.values())
 
 
 def save(output, name, rows):
@@ -276,6 +323,10 @@ def main():
     timetable(output, stations, routes)
     write_atlas(output, stations, fields, routes)
     save(output, "stations.csv", stations)
+    save(output, "round-trips.csv", [round_trips(row["seed"], routes) for row in stations])
+    checks = course_checks(output)
+    if checks:
+        save(output, "course-checks.csv", checks)
     if lakes:
         save(output, "lakes.csv", lakes)
     if directions:

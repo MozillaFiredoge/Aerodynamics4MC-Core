@@ -1,6 +1,18 @@
 {
+  "distant_rain": {
+    "sounds": ["aerodynamics4mc:weather/curtain"]
+  },
   "rain_on_roof": {
     "sounds": ["aerodynamics4mc:weather/roof"]
+  },
+  "rain_on_metal": {
+    "sounds": ["aerodynamics4mc:weather/metal"]
+  },
+  "rain_in_canopy": {
+    "sounds": ["aerodynamics4mc:weather/canopy"]
+  },
+  "rain_at_eaves": {
+    "sounds": ["aerodynamics4mc:weather/eaves"]
   },
   "distant_roll": {
     "sounds": ["aerodynamics4mc:weather/distant_roll"]
