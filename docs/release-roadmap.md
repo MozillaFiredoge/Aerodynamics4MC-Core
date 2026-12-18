@@ -2,9 +2,9 @@
 
 This document is the release-facing roadmap for Aerodynamics4MC. It defines what the mod is, what the public API should promise, and how future work should be prioritized.
 
-Target first public stable release: **v0.1 on 2026-05-04**.
+The current release candidate is **1.0.0**. See [player notes](releases/1.0.0.md) and [release checks](release-1.0-qa.md). Older milestone sections below record the original plan.
 
-## v0.3.0 — Survival wind tunnels
+## v1.0.0 — Survival wind and weather
 
 - Build a fan and two rings of eight duct blocks. A handheld meter resolves the fan jet and the weather wind separately. Aiming at a block face fixes the sample position for repeat measurements. Sneak-use retains the detailed atmospheric diagnostics.
 - A turbine probe can measure the space above it and report fan speed as redstone strength. Existing probes start in weather turbine mode. Installed fans start enabled and can be switched off by hand.
@@ -37,7 +37,7 @@ The [storm watch trial](phase3-storm-watch.md) resumes a day-four shower from a 
 
 [Phase 6C](phase6c-sailing.md) adds a sea-level course line with current outbound and return winds. [Eastbound and Crossing](../examples/round-trip/README.md) are ready for player testing. Check whether players pick a different time to row, tack or leave after reading the chart, and whether they recognise the limits of the 64-block cells near shore.
 
-### Sailing preview
+### Sailing
 
 The dinghy has a working sail, a masthead pennant, automatic and manual trim, a helm display and a short first-voyage goal. The [lighthouse run](../examples/windward-cove/README.md) provides a marked route for trying it. Install matching Core and Content builds on both ends of a connection. The new Content payload carries the requested sail position.
 
@@ -52,7 +52,7 @@ The first weather pass checks the heat and water budgets, a 60-day uniform land 
 For the next weather pass, compare a valley, a mountain ridge and a broad coastline under the same clock. Check wind direction and duration, whether cloud and precipitation move together, and what a player can see and hear before rain arrives. Keep calm air, time at sea and sailing against the wind in the playtests.
 Before enabling natural weather by default, measure cost and disk growth during long journeys, try live multiplayer splits and reunions, and check transitions between overlapping areas. Collect first-time player feedback on finding the outbound gates and returning a receipt without commands.
 
-### Crafting and weather fixes included in 0.3.0
+### Crafting and weather fixes carried over from the 0.3 preview
 
 - The Content addon packages the shaped-recipe ingredient format for each Minecraft version.
   White wool, a compass and a wind meter unlock the sailboat, wind meter and map respectively.
@@ -151,7 +151,7 @@ The earlier visual-weather and sailing work is documented in these two designs.
 1. [`vNext: Cinematic Weather Update`](vnext-cinematic-weather-update.md) — strengthen weather and wind as visual spectacle.
 2. [`vNext: Sailing Prototype`](vnext-sailing-prototype.md) — prove wind as a simple vehicle resource without touching aircraft handling.
 
-The 0.3.0 survival experiment above is the current release target. Forecasting and larger ventilation systems remain future work.
+The survival features above define the scope of 1.0. The route tool reports the current wind. Forecasting and larger ventilation systems remain future work.
 
 ## Maintenance Principles
 
@@ -472,11 +472,11 @@ Reach a stable release suitable for modpacks and public servers.
 
 ### Room performance checklist for the 1.0 release
 
-The Phase 2B preview rescans active rooms every ten ticks. Keep the following work for the 1.0 release pass.
+The 1.0 candidate keeps the ten-tick thermal cadence. [Release measurements and caveats](release-1.0-qa.md) include the callback benchmark and the two-player check.
 
-- [ ] Cache the enclosure separately from the heat calculation. Invalidate it on relevant construction and chunk changes, refresh known vents when they open or close, and keep a low-frequency consistency check. Include failed searches under large roofs.
-- [ ] Spread periodic work across ticks and set a per-tick scan budget. Check that rows of identical rooms cannot all update together. Preserve immediate meter feedback and never request unloaded chunks.
-- [ ] Repeat the tests below with the release build. Record allocations, average and p95 time, and check multiplayer tick times during construction, chunk unloading and reloading.
+- [x] Cache the enclosure separately from the heat calculation. Invalidate it on relevant construction and chunk changes, refresh known vents when they open or close, and keep a low-frequency consistency check. Include failed searches under large roofs.
+- [x] Spread periodic work across ticks and set a per-tick scan budget. Check that rows of identical rooms cannot all update together. Preserve immediate meter feedback and never request unloaded chunks.
+- [x] Repeat the tests below with the release build. Record allocations, average and p95 time, and check multiplayer tick times during construction, chunk unloading and reloading.
 
 Phase 2B reference, two warmed runs on an i5-11400H with NeoForge 1.21.1 and Java 21. A 5×5×4 cabin with four openings took a median 0.019–0.020 ms and allocated about 26 kB per scan. The room logic for three cabins averaged 0.016–0.018 ms per tick. A 10×10 array with a fire and a dial per cabin averaged 0.36–0.40 ms per tick. Changing the spacing from 11 to 10 blocks raised p95 from 0.80–0.91 to 3.32–3.67 ms. A hundred lit fires under one open-sided roof averaged 0.44–0.53 ms per tick. These measurements isolate the room callbacks and exclude other server work and rendering.
 

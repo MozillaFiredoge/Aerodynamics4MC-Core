@@ -1,4 +1,4 @@
-# 借风取信 · Phase 6C 试玩
+# 借风取信 · 1.0 生存航线
 
 从红旗码头出发，去青旗旁的木桶拿一张纸，带回红旗。第一次玩建议先别看录像。
 
@@ -9,7 +9,7 @@
 
 ## 怎么开始
 
-1. 安装匹配的 Aerodynamics4MC 0.3.0 试玩版 Core 和 Content。Fabric 还需同版本的 Fabric API。两张地图都用 1.21.1 格式保存。用 1.21.11 打开时请用单独的副本。
+1. 安装匹配的 Aerodynamics4MC 1.0.0 Core 和 Content。Fabric 还需同版本的 Fabric API。两张地图都用 1.21.1 格式保存。用 1.21.11 打开时请用单独的副本。
 2. 单独下载的地图解压到游戏实例的 `saves`，确认 `saves/Sail - Eastbound/level.dat` 或 `saves/Sail - Crossing/level.dat` 直接存在。如果使用整包，把 `mods` 和 `saves` 里的内容放进对应目录，同一模组只留一套版本。
 3. 进世界后等远处的码头出现。第 1 格是气象图，第 2 格是帆船，第 3 格是风速计。其余两格放着望远镜和面包。红旗旁的桶里有备用帆船。
 

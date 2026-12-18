@@ -13,7 +13,7 @@ jobs:
     name: Validate Tag
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout repository
@@ -22,8 +22,6 @@ jobs:
           fetch-depth: 0
 
       - name: Validate tag matches version
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           VERSION=$(grep '^mod\.version' stonecutter.properties.toml | cut -d'"' -f2)
@@ -32,20 +30,19 @@ jobs:
 
           echo "Validating tag '$TAG' against version '$FULL_VERSION'..."
           if [[ "$TAG" != "$FULL_VERSION" ]]; then
-            echo "::error::Tag '$TAG' does not match version '$FULL_VERSION' in gradle.properties."
-
-            if gh release view "$TAG" &>/dev/null; then
-              echo "Deleting GitHub release for $TAG..."
-              gh release delete "$TAG" -y
-            fi
-
-            git push origin ":refs/tags/$TAG"
+            echo "::error::Tag '$TAG' does not match version '$FULL_VERSION' in stonecutter.properties.toml."
             exit 1
           fi
           echo "✓ Tag matches version."
 
-  build:
+  natives:
     needs: validate
+    uses: ./.github/workflows/native-matrix.yml
+    with:
+      libraries-only: true
+
+  build:
+    needs: natives
     uses: ./.github/workflows/build_reusable.yml
     with:
       release: true
@@ -76,6 +73,14 @@ jobs:
         with:
           args: --latest --strip header --output CHANGELOG.md
           version: 'v2.10.1'
+
+      - name: Include player notes for this version
+        run: |
+          NOTES="docs/releases/$GITHUB_REF_NAME.md"
+          if [[ -f "$NOTES" ]]; then
+            { cat "$NOTES"; printf '\n\n'; cat CHANGELOG.md; } > release-notes.md
+            mv release-notes.md CHANGELOG.md
+          fi
 
       - name: Check GitHub releases toggle
         id: check
@@ -213,6 +218,7 @@ jobs:
 
     env:
       MOD_IS_RELEASE: true
+      PUB_USE_COLLECTED: true
       PUB_DRY_RUN: ${{ vars.PUB_DRY_RUN }}
       PUB_MODS_ENABLE: ${{ vars.PUB_MODS_ENABLE }}
       PUB_MAVEN_ENABLE: ${{ vars.PUB_MAVEN_ENABLE }}
@@ -267,6 +273,9 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
+
+      - name: Verify platform inputs
+        run: python3 tools/check-release.py --all-natives
 
       - name: Publish to Platforms
         run: ./gradlew publishMods --stacktrace

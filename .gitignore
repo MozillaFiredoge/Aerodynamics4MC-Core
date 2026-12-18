@@ -57,3 +57,6 @@ bin/
 versions/
 ### Python test and world-generation tools ###
 __pycache__/
+
+### Locally built native libraries ###
+/native/dist/

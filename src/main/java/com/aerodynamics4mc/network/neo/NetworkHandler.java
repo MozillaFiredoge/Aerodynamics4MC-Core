@@ -28,7 +28,7 @@ public class NetworkHandler {
 	public static void register(RegisterPayloadHandlersEvent event) {
 		ModTemplate.LOGGER.info("Registering Network Handlers for " + ModTemplate.MOD_ID);
 
-		// This generation includes the new weather encoding and Content block states.
+		// Protocol revision, independent of the release number. 1.0 keeps the 0.3 packet layout.
 		PayloadRegistrar registrar = event.registrar("0.3.0");
 
 		//? >=1.21.11 {

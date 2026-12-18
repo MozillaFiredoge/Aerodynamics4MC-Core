@@ -20,7 +20,7 @@ public record FabricCustomPayload(IPacket packet) implements CustomPacketPayload
 	private static final Identifier LEGACY_CHANNEL = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel");
 	private static final Identifier WEATHER_PREVIEW_CHANNEL = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "packets_channel_v2");
 	public static final Component VERSION_MISMATCH = Component.literal(
-			"Aerodynamics4MC 0.3.0 requires matching client and server versions. Update Core and any installed Content addon on both.");
+			"Aerodynamics4MC " + ModTemplate.MOD_VERSION + " requires matching client and server versions. Update Core and any installed Content addon on both.");
 
 	public static boolean hasIncompatibleChannel(Collection<Identifier> channels) {
 		return channels.contains(LEGACY_CHANNEL) || channels.contains(WEATHER_PREVIEW_CHANNEL);

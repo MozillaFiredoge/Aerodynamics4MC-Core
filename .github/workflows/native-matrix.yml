@@ -1,6 +1,11 @@
 name: native-matrix
 
 on:
+  workflow_call:
+    inputs:
+      libraries-only:
+        type: boolean
+        default: false
   workflow_dispatch:
   pull_request:
   push:
@@ -33,7 +38,7 @@ jobs:
             toolchain: ""
             opencl: "ON"
           - id: macos-arm64
-            runner: macos-14
+            runner: macos-latest
             target_dir: macos-arm64
             lib_name: libaero_lbm.dylib
             toolchain: ""
@@ -72,6 +77,9 @@ jobs:
           set -euo pipefail
           mkdir -p "native-out/natives/${{ matrix.target_dir }}"
           EXTRA_ARGS=""
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            EXTRA_ARGS="-DCMAKE_OSX_ARCHITECTURES=arm64"
+          fi
           if [[ -n "${{ matrix.toolchain }}" ]]; then
             TOOLCHAIN_PATH="${GITHUB_WORKSPACE}/native/${{ matrix.toolchain }}"
             if [[ ! -f "${TOOLCHAIN_PATH}" ]]; then
@@ -131,6 +139,7 @@ jobs:
           if-no-files-found: error
 
   package-mod:
+    if: ${{ !inputs.libraries-only }}
     name: package-mod
     runs-on: ubuntu-24.04
     needs: build-native

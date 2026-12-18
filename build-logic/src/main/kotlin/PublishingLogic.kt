@@ -73,8 +73,17 @@ fun Project.configureModPublishing(ctx: Context) {
 		val jarTask = tasks.named(ctx.extension.jarTask.get()).map { it as Jar }
 		val srcJarTask = tasks.named(ctx.extension.sourcesJarTask.get()).map { it as Jar }
 
-		file.set(jarTask.flatMap(Jar::getArchiveFile))
-		additionalFiles.from(srcJarTask.flatMap(Jar::getArchiveFile))
+		val contentTask = tasks.named(if (ctx.loader.isFabricLike) "remapContentJar" else "contentJar")
+		if (envTrue("PUB_USE_COLLECTED")) {
+			// On a fresh publish runner use exactly the bytes verified by buildAndCollect.
+			val directory = rootProject.layout.buildDirectory.dir("libs/${ctx.basicVersion}")
+			file.set(directory.map { it.file("${ctx.modId}-${ctx.fullVersion}.jar") })
+			additionalFiles.from(directory.map { it.file("${ctx.modId}-content-${ctx.fullVersion}.jar") })
+			additionalFiles.from(directory.map { it.file("${ctx.modId}-${ctx.fullVersion}-sources.jar") })
+		} else {
+			file.set(jarTask.flatMap(Jar::getArchiveFile))
+			additionalFiles.from(contentTask, srcJarTask.flatMap(Jar::getArchiveFile))
+		}
 		type = releaseType
 		version = ctx.fullVersion
 		changelog.set(rootProject.file("CHANGELOG.md").readText())

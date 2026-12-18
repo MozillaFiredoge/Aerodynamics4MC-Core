@@ -13,6 +13,8 @@
 
 ## Installation
 
+**1.0.0** · [What's new](docs/releases/1.0.0.md) · [Try a round trip by sail](examples/round-trip/README.md)
+
 For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4mc-…jar`) and **Content** (`aerodynamics4mc-content-…jar`) for the same Minecraft version, loader and mod release. Put both in the instance’s `mods/` folder. For multiplayer, install the matching pair on the server and each client. Published releases are listed on [Modrinth](https://modrinth.com/mod/aerodynamics4mc/versions).
 
 | Minecraft | Loader | What to install for gameplay |
@@ -21,17 +23,19 @@ For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4m
 | 1.21.11 | NeoForge | Core + Content |
 | 1.21.11 | Fabric | Fabric API + Core + Content |
 
-Core alone provides weather and the wind API for other mods. The separate Create Aeronautics compatibility JAR is for NeoForge 1.21.1 packs running Sable, Simulated and Aeronautics. Update clients and server together for 0.3.0. This version changes the weather encoding and adds fan and probe block states.
+Core alone provides weather and the wind API for other mods. The separate Create Aeronautics compatibility JAR is for NeoForge 1.21.1 packs running Sable, Simulated and Aeronautics. Leave the compatibility, sources and Javadoc JARs out of a standard installation.
+
+**Upgrading to 1.0.0** — Back up the full world first, including its `aerodynamics4mc/weather/` directory. Replace older Core and Content JARs together on both sides. A world without a saved weather mode starts in `classic`. An operator can select `/aero weather natural` in an existing world. The [sample voyages](examples/round-trip/README.md) already have it enabled.
 
 ## Test the wind with a feather
 
-With the matching Core and Content preview builds, face across the wind and drop a feather with **Q**. Watch which way it drifts. Stand just downwind of a solid wall and try again. Pick up the feather to unlock the wind vane recipe.
+Face across the wind and drop a feather with **Q**. Watch which way it drifts. Stand just downwind of a solid wall and try again. Pick up the feather to unlock the wind vane recipe.
 
 Only airborne feathers catch the outdoor breeze. They settle on the ground, and the wind stops carrying them after two seconds on a long fall. A fan, windcatcher line or chimney can still move cargo in its path.
 
 ## Your first wind tunnel
 
-The 0.3.0 experiment needs one fan, a wind meter and 16 ducts. A turbine probe and eight redstone dust let you turn the measurement into a circuit.
+You need one fan, a wind meter and 16 ducts. A turbine probe and eight redstone dust let you turn the measurement into a circuit.
 
 1. Place a support block on the floor. Set the fan on top while looking horizontally in the direction you want the wind to blow. Give its bladed face a clear run of four air blocks. Empty-hand use switches the fan on or off.
 2. Mark the floor under the **fourth air block**. Use the meter on the mark’s top face. The spark marks the sample point. A single fan gives about **1.70 m/s** here. The second number on the meter shows the local weather wind.
@@ -98,7 +102,7 @@ Each cabin has one campfire. The yellow cabin is sealed. The teal one has opposi
 
 ![Gliding past the headland towards the cyan and orange gates](examples/windward-cove/preview/flight.png)
 
-Use matching Phase 4 Core and Content builds. The save starts with elytra equipped and a wind meter in your off hand. Face straight ahead, sprint along the yellow lane and jump just before the edge. Press jump again as you start falling. Keep the cliff on your right. Aim for the striped pier beyond the orange gate. Try the same launch with an empty off hand.
+The save starts with elytra equipped and a wind meter in your off hand. Face straight ahead, sprint along the yellow lane and jump just before the edge. Press jump again as you start falling. Keep the cliff on your right. Aim for the striped pier beyond the orange gate. Try the same launch with an empty off hand.
 
 Walk through the gap to the blue lane. Stand on the central light and draw the bow fully. Aim at the white light **above** the target to allow for arrow drop. Check the shot through the spyglass. If the breeze pushes right, try the yellow mark to the left. A hit lights the lamps. Vanilla shot spread still applies.
 
@@ -106,7 +110,7 @@ In any world with Content, **equip a wind meter in your off hand** to catch risi
 
 ## Listen for rain at Windward Cove
 
-**Phase 6B · Rain on the Bay**
+**Rain on the Bay**
 
 [Watch the new playthrough with in-game sound](examples/windward-cove/preview/rain-on-the-bay.mp4) · [Play the survival save](examples/windward-cove/Windward-Cove-Rain-on-the-Bay.zip) · [Field notes and readings (中文)](docs/phase6b-weather.md)
 
@@ -118,13 +122,13 @@ Walk three or four blocks toward the lighthouse. Watch the pennants as the breez
 
 ![The bell is ringing on the pier as a shower reaches the lighthouse](examples/windward-cove/preview/storm.png)
 
-Start a fresh copy with the matching Phase 3 Core and Content jars. The first lamp is already on. Look over the bell at the clouds above the lighthouse. When the bell rings and the second lamp lights up, walk out to the end of the pier. Keep the wind meter in hand. Back up under the copper roof and listen again.
+Start a fresh copy with the matching Core and Content jars. The first lamp is already on. Look over the bell at the clouds above the lighthouse. When the bell rings and the second lamp lights up, walk out to the end of the pier. Keep the wind meter in hand. Back up under the copper roof and listen again.
 
 The save resumes the two-layer atmosphere on day four, before a shower. Daylight keeps advancing. Timing depends on the world and the players. In any world running `/aero weather natural`, a comparator behind a wind vane reads **5** for high cloud water, **10** for precipitation in a neighbouring column and **15** for local precipitation. The highest applicable signal wins. **0** means no signal or no natural field. Heavy cloud alone can clear without rain.
 
-**Phase 6A preview.** In natural weather, evaporating rain can send cool air ahead of a shower. Watch the pennant and compare the wind meter with the bell. An opposing breeze can weaken or turn before the first drops reach you. The original video shows the Phase 3 timing. [Cold pool trials and replay instructions (中文)](docs/phase6a-cold-pools.md)
+**Gusts ahead of rain.** In natural weather, evaporating rain can send cool air ahead of a shower. Watch the pennant and compare the wind meter with the bell. An opposing breeze can weaken or turn before the first drops reach you. The original video shows the Phase 3 timing. [Cold pool trials and replay instructions (中文)](docs/phase6a-cold-pools.md)
 
-Back up existing worlds before testing. The preview reads older weather saves and writes updated atmosphere and region files. Use a separate copy if you plan to go back.
+Opening an older weather save can update its atmosphere and region files. Use a separate copy if you plan to go back.
 
 ## Grow wheat in a seaside greenhouse
 
@@ -157,7 +161,7 @@ Picking up the ingredient in the second column unlocks the recipe in the craftin
 
 ## Your first sail
 
-**Phase 6C · There and back**
+**There and back**
 
 [Try Eastbound or Crossing](examples/round-trip/README.md) · [Watch both runs](examples/round-trip/there-and-back.mp4) · [Read the field notes](docs/phase6c-sailing.md)
 
@@ -191,7 +195,7 @@ The 75-second preview is local to the host. Use `/aero_downpour` in a single-pla
 
 ![Two glazed chimneys with intake lamps and an elevated unloading platform](examples/windward-cove/preview/stacks.png)
 
-These two peaceful survival saves use the **Phase 1 preview** of Core and Content. Extract one into `saves`. Both start in calm air with natural weather enabled. The instructions on the signs are in Chinese. Use a separate copy for each Minecraft version.
+These two peaceful survival saves use Core and Content. Extract one into `saves`. Both start in calm air with natural weather enabled. The instructions on the signs are in Chinese. Use a separate copy for each Minecraft version.
 
 * **Twin chimneys.** Use the meter on the red target under each opening. Press the button on the tall chimney with an empty hand and step back. Look for a copper ingot in the glass shaft. A horizontal fan at the rim sends it into a hopper. The lamp under the upper deck lights when the barrel receives cargo. Block the intake and compare the readings.
 * **Ridge.** Use the meter outdoors by the flag, then inside the cabin. Watch the smoke, pennant and vane as the day progresses. A roof and solid walls can shelter the meter even when the weather map shows wind in the area.
@@ -204,7 +208,7 @@ With Content installed, use a wind meter on an outdoor campfire for instructions
 
 ![Copper-roofed post office at the end of the yellow course](examples/windward-cove/preview/passage.png)
 
-Install the matching 0.3 preview Core and Content jars. Extract the save into `saves`. The map is in 1.21.1 format. Use a separate copy for 1.21.11. This peaceful survival world starts with a boat, a wind meter, a weather map and a shipment of copper. Daylight advances. The save includes the late morning breeze, computed on this map from still air at sunrise to tick 5500.
+Install matching Core and Content JARs. Extract the save into `saves`. The map is in 1.21.1 format. Use a separate copy for 1.21.11. This peaceful survival world starts with a boat, a wind meter, a weather map and a shipment of copper. Daylight advances. The save includes the late morning breeze, computed on this map from still air at sunrise to tick 5500.
 
 1. Use the weather map while looking into open air. Arrows point downwind. At sea level, pick a cell southeast of the gold dot to see the approximate distance between cell centres and the current wind for both directions. Page up to inspect winds aloft. Sailing advice returns when you come back to sea level. Check shallows and local shelter in person. Keys **1–5** switch fields, **− / +** change scale and **Page Up / Page Down** change altitude.
 2. Launch at the pier. Follow the **yellow** pairs to the copper roof at **X 108, Z 76**. In light air, hold W to paddle. Put one copper ingot in the left barrel and take the amethyst receipt from the right. Retrieve the copper to reset the circuit. The comparator detects any item.
@@ -307,13 +311,14 @@ See the [wind sampling API contract](docs/wind-sampling-api.md) for sample sourc
 
 ## Building from source
 
-Run `./gradlew buildAndCollect` to build all supported targets. The Core and Content JARs are collected under `build/libs/<version>/`.
+The Core and Content JARs are collected under `build/libs/<version>/`.
 
-The 0.3.0 Core JARs include native solver libraries for Windows x86-64 and Linux x86-64. To build the solver yourself, run the following from the repository root. Toolchain and OpenCL options are in the [native build guide](native/README.md).
+The release workflow builds the native solver for Windows x86-64, Linux x86-64, Linux ARM64 and macOS ARM64. Local Gradle builds package the libraries already present on disk. Build the solver before running Gradle to include your host library. Toolchain and OpenCL options are in the [native build guide](native/README.md).
 
 ```bash
 cmake -S native -B native/build
 cmake --build native/build -j
+./gradlew buildAndCollect
 ```
 
 ---

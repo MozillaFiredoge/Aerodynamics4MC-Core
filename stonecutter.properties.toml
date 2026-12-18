@@ -1,7 +1,7 @@
 mod.id = "aerodynamics4mc"
 mod.name = "Aerodynamics4MC"
 mod.group = "com"
-mod.version = "0.3.0"
+mod.version = "1.0.0"
 mod.channel_tag = ""
 mod.description = "Wind tunnels, sailing and weather driven by real-time airflow in Minecraft."
 mod.authors = ["MozillaFiredoge"]
