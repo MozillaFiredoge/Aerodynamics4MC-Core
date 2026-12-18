@@ -1,0 +1,77 @@
+1
+00:00:00,170 --> 00:00:03,840
+Which one catches the wind?
+
+2
+00:00:04,130 --> 00:00:07,270
+Try it again behind a wall.
+
+3
+00:00:07,570 --> 00:00:11,890
+Aerodynamics4MC 1.0
+Put the wind to work.
+
+4
+00:00:12,280 --> 00:00:17,420
+One fan sends the gold straight ahead.
+
+5
+00:00:18,200 --> 00:00:20,930
+Switch on the side fan.
+
+6
+00:00:21,000 --> 00:00:23,850
+The next ingot turns the corner.
+
+7
+00:00:24,280 --> 00:00:28,700
+Sunlight warms the greenhouse.
+
+8
+00:00:29,180 --> 00:00:33,800
+At 27°C, the vent opens on its own.
+
+9
+00:00:34,140 --> 00:00:38,370
+Check the wind both ways.
+
+10
+00:00:38,750 --> 00:00:43,010
+Tap W to raise the sail.
+
+11
+00:00:44,190 --> 00:00:47,790
+Steer with A and D.
+
+12
+00:00:50,120 --> 00:00:53,120
+Hold a wind meter in your off hand.
+
+13
+00:00:53,190 --> 00:00:55,870
+Catch the rising air.
+
+14
+00:00:56,220 --> 00:00:58,410
+Watch the pennant.
+
+15
+00:00:58,690 --> 00:01:02,290
+Wire a wind vane to a bell.
+
+16
+00:01:03,420 --> 00:01:06,730
+Rain offshore.
+
+17
+00:01:08,130 --> 00:01:10,780
+Now it’s here.
+
+18
+00:01:11,320 --> 00:01:14,790
+Step under the eaves and listen.
+
+19
+00:01:15,290 --> 00:01:20,640
+Aerodynamics4MC 1.0
+Start with a feather.

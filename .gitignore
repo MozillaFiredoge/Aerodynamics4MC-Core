@@ -60,3 +60,6 @@ __pycache__/
 
 ### Locally built native libraries ###
 /native/dist/
+
+### Local video masters and publishing kit ###
+/release-media/
