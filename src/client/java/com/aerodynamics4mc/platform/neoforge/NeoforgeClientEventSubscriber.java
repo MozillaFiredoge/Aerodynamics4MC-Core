@@ -5,6 +5,7 @@ package com.aerodynamics4mc.platform.neoforge;
 import com.aerodynamics4mc.ModTemplate;
 import com.aerodynamics4mc.client.AeroClientCommands;
 import com.aerodynamics4mc.client.AeroClientMod;
+import com.aerodynamics4mc.client.WindLabCommands;
 import com.aerodynamics4mc.network.ClientServerboundPacketSender;
 import com.aerodynamics4mc.network.ForgeCustomPayload;
 import net.minecraft.client.Minecraft;
@@ -14,6 +15,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -51,6 +53,7 @@ public class NeoforgeClientEventSubscriber {
 		// Client Disconnect
 		NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {
 			if (event.getLevel().isClientSide()) {
+				WindLabCommands.disconnect();
 				AeroClientMod.getInstance().getLocalAirflowService().close();
 				AeroClientMod.getInstance().getVisualizer().clearState();
 				AeroClientMod.getInstance().getIrisWindBridge().clear();
@@ -78,6 +81,8 @@ public class NeoforgeClientEventSubscriber {
 		*///?}
 
 		// Commands
+		NeoForge.EVENT_BUS.addListener((RegisterClientCommandsEvent event) ->
+				WindLabCommands.register(event.getDispatcher()));
 		NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> {
 			if (event.getCommandSelection() != Commands.CommandSelection.DEDICATED) {
 				AeroClientCommands.register(event.getDispatcher(), event.getBuildContext());

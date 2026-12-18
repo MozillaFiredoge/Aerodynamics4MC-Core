@@ -17,15 +17,18 @@ final class NativeLibraryLoader {
     private NativeLibraryLoader() {
     }
 
-    static void loadBundled(String libraryBaseName) throws IOException {
+    static String resourcePath(String libraryBaseName) throws IOException {
         String os = detectOs();
         String arch = detectArch();
         if (os.equals("windows") && !arch.equals("x86_64")) {
             throw new IOException("Unsupported Windows arch for native solver: " + arch + " (only x86_64)");
         }
-        String fileName = nativeFileName(os, libraryBaseName);
-        String resourcePath = RESOURCE_ROOT + "/" + os + "-" + arch + "/" + fileName;
+        return RESOURCE_ROOT + "/" + os + "-" + arch + "/" + nativeFileName(os, libraryBaseName);
+    }
 
+    static void loadBundled(String libraryBaseName) throws IOException {
+        String resourcePath = resourcePath(libraryBaseName);
+        String fileName = resourcePath.substring(resourcePath.lastIndexOf('/') + 1);
         byte[] bytes;
         try (InputStream in = NativeLibraryLoader.class.getResourceAsStream(resourcePath)) {
             if (in == null) {

@@ -124,6 +124,10 @@ def load_library(path: Path) -> ctypes.CDLL:
 
 
 def configure_api(lib: ctypes.CDLL) -> None:
+    if hasattr(lib, "aero_solver_enable_offline_mode"):
+        lib.aero_solver_enable_offline_mode.argtypes = [ctypes.c_longlong]
+        lib.aero_solver_enable_offline_mode.restype = ctypes.c_int
+
     lib.aero_solver_create.argtypes = [
         ctypes.c_int,
         ctypes.c_int,

@@ -42,6 +42,8 @@ struct SolverContext {
     int cells = 0;
     bool owns_runtime_lock = false;
     bool custom_flow_state = false;
+    bool offline_mode = false;
+    bool stepped = false;
     bool packet_dirty = true;
     bool native_payload_uploaded = false;
     AeroBoundaryDesc packet_boundary{};
@@ -285,6 +287,7 @@ bool configure_benchmark_boundary(const SolverContext& ctx, const AeroBoundaryDe
     aero_lbm_benchmark_default_config(&cfg);
     cfg.enabled = 1;
     cfg.preset = AERO_LBM_BENCHMARK_PRESET_NONE;
+    if (ctx.offline_mode) cfg.flags |= AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL;
     cfg.flags |=
         AERO_LBM_BENCHMARK_FLAG_DISABLE_FAN_FORCING
         | AERO_LBM_BENCHMARK_FLAG_DISABLE_FAN_NOISE
@@ -401,6 +404,7 @@ bool step_solver_locked(
             ctx.native_payload_uploaded = native_runtime_is_opencl();
         }
     }
+    ctx.stepped = true;
     ctx.force_boundary = boundary;
     return true;
 }
@@ -492,6 +496,20 @@ AERO_LBM_CAPI_EXPORT int aero_solver_create_with_grid(
     const long long handle = ctx->handle;
     globals.contexts.emplace(handle, std::move(ctx));
     *out_handle = handle;
+    return AERO_SOLVER_STATUS_OK;
+}
+
+AERO_LBM_CAPI_EXPORT int aero_solver_enable_offline_mode(long long handle) {
+    SolverGlobals& globals = solver_globals();
+    std::lock_guard<SolverSpinMutex> lock(globals.mutex);
+    clear_error();
+    SolverContext* ctx = lookup_context(handle);
+    if (!ctx) return AERO_SOLVER_STATUS_ERROR;
+    if (ctx->stepped) {
+        set_error("enable offline mode before stepping the solver");
+        return AERO_SOLVER_STATUS_ERROR;
+    }
+    ctx->offline_mode = true;
     return AERO_SOLVER_STATUS_OK;
 }
 

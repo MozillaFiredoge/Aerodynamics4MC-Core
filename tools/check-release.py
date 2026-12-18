@@ -80,6 +80,10 @@ def main():
             with ZipFile(root / f"aerodynamics4mc-{suffix}.jar") as core:
                 verify_mod(core, "aerodynamics4mc", version, target)
                 core.getinfo("com/aerodynamics4mc/ModTemplate.class")
+                core.getinfo("com/aerodynamics4mc/client/WindLabCommands.class")
+                core.getinfo("com/aerodynamics4mc/runtime/TunnelWorker.class")
+                for resource in ("tunnel.html", "tunnel.js", "tunnel-mesh.js"):
+                    core.getinfo("aerodynamics4mc/" + resource)
                 require("com/aerodynamics4mc/block/RoomClimate.class" not in core.namelist(), "Content in Core")
                 mixins = json.loads(core.read("aerodynamics4mc.mixins.json"))
                 require("RoomBlockChangeMixin" in mixins["mixins"], "Missing room invalidation hook")

@@ -82,6 +82,9 @@ AERO_LBM_CAPI_EXPORT int aero_solver_create_with_grid(
     long long* out_handle
 );
 
+/* Opt in before stepping a standalone solve. Existing handles retain the realtime limiter by default. */
+AERO_LBM_CAPI_EXPORT int aero_solver_enable_offline_mode(long long handle);
+
 AERO_LBM_CAPI_EXPORT int aero_solver_set_solid_mask(
     long long handle,
     const uint8_t* solid_mask,

@@ -189,7 +189,8 @@ constexpr std::uint32_t kBenchmarkKnownFlags =
     | AERO_LBM_BENCHMARK_FLAG_DISABLE_OBSTACLE_BOUNCE_BLEND
     | AERO_LBM_BENCHMARK_FLAG_DISABLE_SGS
     | AERO_LBM_BENCHMARK_FLAG_DISABLE_INTERNAL_THERMAL_SOURCE
-    | AERO_LBM_BENCHMARK_FLAG_DISABLE_BUOYANCY;
+    | AERO_LBM_BENCHMARK_FLAG_DISABLE_BUOYANCY
+    | AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL;
 
 struct CylinderBenchmarkGeometry {
     float y_min;
@@ -1494,8 +1495,23 @@ inline void cumulant_relax_closure(
     central_out[0][0][0] = rho;
 
     const float eq_second = rho * kCs2;
-    const float s_diag = clampf(omega_diag, 0.0f, 1.95f);
-    const float s_offdiag = clampf(omega_offdiag, 0.0f, 1.95f);
+    // 1.95 implies a viscosity floor of 0.004274 in lattice units.
+    // Only the standalone tunnel may approach 2 (floor about 8.34e-6).
+    const bool offline = benchmark_flag_enabled(AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL);
+    if (offline) {
+        // Relax the trace independently. Estimate the subgrid stress from the
+        // traceless non-equilibrium second moment, solving for tau implicitly.
+        const float mean = (central_in[2][0][0] + central_in[0][2][0] + central_in[0][0][2]) / 3.0f;
+        const float xx = central_in[2][0][0] - mean, yy = central_in[0][2][0] - mean, zz = central_in[0][0][2] - mean;
+        const float xy = central_in[1][1][0], xz = central_in[1][0][1], yz = central_in[0][1][1];
+        const float norm = std::sqrt(xx*xx + yy*yy + zz*zz + 2.0f*(xy*xy + xz*xz + yz*yz));
+        constexpr float cs = 0.16f;
+        const float tau = 1.0f / omega_offdiag;
+        omega_diag = omega_offdiag = 2.0f / (tau + std::sqrt(tau*tau + 18.0f*1.41421356f*cs*cs*norm/rho));
+    }
+    const float limit = offline ? 1.9999f : 1.95f;
+    const float s_diag = clampf(omega_diag, 0.0f, limit);
+    const float s_offdiag = clampf(omega_offdiag, 0.0f, limit);
 
     // Relax second-order cumulants (equal to second-order central moments).
     central_out[2][0][0] = central_in[2][0][0] + s_diag * (eq_second - central_in[2][0][0]);
@@ -1504,6 +1520,12 @@ inline void cumulant_relax_closure(
     central_out[1][1][0] = (1.0f - s_offdiag) * central_in[1][1][0];
     central_out[1][0][1] = (1.0f - s_offdiag) * central_in[1][0][1];
     central_out[0][1][1] = (1.0f - s_offdiag) * central_in[0][1][1];
+    if (offline) {
+        const float trace = (central_out[2][0][0] + central_out[0][2][0] + central_out[0][0][2]) / 3.0f;
+        central_out[2][0][0] += eq_second - trace;
+        central_out[0][2][0] += eq_second - trace;
+        central_out[0][0][2] += eq_second - trace;
+    }
 
     // Higher-order cumulants are set to zero, then reconstructed via Gaussian closure.
     const float c200 = central_out[2][0][0];
@@ -1604,6 +1626,10 @@ inline float boundary_convective_value(
     if (ctx.obstacle[src1]) return obstacle_bounce_value(ctx, cell, x, y, z, q);
 
     const float f1 = ctx.f_post[dist_index(src1, q, ctx.cells)];
+    if (benchmark_flag_enabled(AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL) && sx >= ctx.nx) {
+        const float here = ctx.f_post[dist_index(cell, q, ctx.cells)];
+        return here + clampf(g_benchmark_cfg.x_min.velocity[0], 0.0f, 1.0f) * (f1 - here);
+    }
     const int i2x = std::clamp(x + 2 * dx, 0, ctx.nx - 1);
     const int i2y = std::clamp(y + 2 * dy, 0, ctx.ny - 1);
     const int i2z = std::clamp(z + 2 * dz, 0, ctx.nz - 1);
@@ -1684,7 +1710,13 @@ inline float benchmark_hydrodynamic_boundary_value(
             const int iy = std::clamp(sy, 0, ctx.ny - 1);
             const int iz = std::clamp(sz, 0, ctx.nz - 1);
             const std::size_t src = cell_index(ix, iy, iz, ctx.nx, ctx.ny, ctx.nz);
-            return ctx.obstacle[src] ? obstacle_bounce_value(ctx, cell, x, y, z, q) : ctx.f_post[dist_index(src, q, ctx.cells)];
+            int incoming = q;
+            if (benchmark_flag_enabled(AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL)) {
+                // Mirror just the components normal to symmetry faces, also at corners.
+                if (iy != sy) incoming -= 6 * kCy[q];
+                if (iz != sz) incoming -= 2 * kCz[q];
+            }
+            return ctx.obstacle[src] ? obstacle_bounce_value(ctx, cell, x, y, z, q) : ctx.f_post[dist_index(src, incoming, ctx.cells)];
         }
         case AERO_LBM_HYDRO_BOUNDARY_CONVECTIVE_OUTFLOW:
             return boundary_convective_value(ctx, cell, x, y, z, q, sx, sy, sz);
@@ -2500,11 +2532,17 @@ void collide(ContextState& ctx) {
 
         int cx = 0, cy = 0, cz = 0;
         decode_cell(cell, ctx.nx, ctx.ny, ctx.nz, cx, cy, cz);
-        const float alpha = effective_sponge_alpha(ctx.nx, ctx.ny, ctx.nz, cx, cy, cz);
+        const bool exit_buffer = benchmark_flag_enabled(AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL)
+            && g_benchmark_cfg.x_max.hydrodynamic_kind == AERO_LBM_HYDRO_BOUNDARY_CONVECTIVE_OUTFLOW;
+        const int layers = std::max(1, ctx.nx / 8);
+        const float eta = static_cast<float>(std::max(0, cx + layers + 1 - ctx.nx)) / layers;
+        const float alpha = exit_buffer ? 0.065f * eta * eta
+            : effective_sponge_alpha(ctx.nx, ctx.ny, ctx.nz, cx, cy, cz);
         if (alpha > 0.0f) {
             const float keep = 1.0f - alpha;
             for (int q = 0; q < kQ; ++q) {
-                const float feq_far = feq(q, 1.0f, 0.0f, 0.0f, 0.0f);
+                const auto& u = g_benchmark_cfg.x_min.velocity;
+                const float feq_far = exit_buffer ? feq(q, 1.0f, u[0], u[1], u[2]) : feq(q, 1.0f, 0.0f, 0.0f, 0.0f);
                 auto& fref = ctx.f_post[dist_index(cell, q, ctx.cells)];
                 fref = keep * fref + alpha * feq_far;
             }
@@ -2541,6 +2579,14 @@ void stream_and_bounce(ContextState& ctx) {
                         }
                     }
 
+                    if (x == 0 && benchmark_flag_enabled(AERO_LBM_BENCHMARK_FLAG_OFFLINE_TUNNEL)
+                            && g_benchmark_cfg.x_min.hydrodynamic_kind == AERO_LBM_HYDRO_BOUNDARY_VELOCITY_DIRICHLET) {
+                        const auto& u = g_benchmark_cfg.x_min.velocity;
+                        float known = 0.0f;
+                        for (int q = 0; q < kQ; ++q) known += (1 - kCx[q]) * f_local[q];
+                        const float rho = clampf(known / (1.0f - u[0]), kRhoMin, kRhoMax);
+                        for (int q = 0; q < kQ; ++q) f_local[q] = feq(q, rho, u[0], u[1], u[2]);
+                    }
                 }
 
                 for (int q = 0; q < kQ; ++q) {
@@ -2821,6 +2867,7 @@ __constant float BOUSSINESQ_FORCE_MAX = 0.02f;
 #define BENCH_DISABLE_SGS (1 << 5)
 #define BENCH_DISABLE_INTERNAL_THERMAL_SOURCE (1 << 6)
 #define BENCH_DISABLE_BUOYANCY (1 << 7)
+#define BENCH_OFFLINE_TUNNEL (1 << 8)
 
 #define BENCH_PRESET_CYLINDER_CROSSFLOW_2D 4
 #define BENCH_PRESET_HEATED_CAVITY_2D 5
@@ -3054,9 +3101,23 @@ inline float benchmark_boundary_value(
             if (payload[src * in_ch + 0] > 0.5f) {
                 return obstacle_bounce_value(f_read, payload, in_ch, nx, ny, nz, cells, cell, x, y, z, q, OPP[q], benchmark_flags);
             }
-            return f_read[dist_index_64(q, cells, src)];
+            int incoming = q;
+            if (benchmark_flags & BENCH_OFFLINE_TUNNEL) {
+                if (iy != sy) incoming -= 6 * CY[q];
+                if (iz != sz) incoming -= 2 * CZ[q];
+            }
+            return f_read[dist_index_64(incoming, cells, src)];
         }
         case 6:
+            // First-order convection for incoming populations at the exit.
+            // Extrapolating f1 + beta*(f1-f2) can amplify a passing vortex.
+            if ((benchmark_flags & BENCH_OFFLINE_TUNNEL) && sx >= nx && nx > 1) {
+                int inside = cell - ny * nz;
+                if (payload[inside * in_ch] > 0.5f) return f_read[dist_index_64(OPP[q], cells, cell)];
+                float here = f_read[dist_index_64(q, cells, cell)];
+                float upstream = f_read[dist_index_64(q, cells, inside)];
+                return here + clampf(x_min_data.x, 0.0f, 1.0f) * (upstream - here);
+            }
             return boundary_convective_value(f_read, payload, in_ch, nx, ny, nz, cells, cell, x, y, z, q, sx, sy, sz, benchmark_flags);
         case 0:
         default:
@@ -4298,6 +4359,15 @@ kernel void stream_collide_hydro_benchmark_step(
         mz += fq * (float)CZ[q];
     }
 
+    // rho - mx contains only known populations. Set the full equilibrium at
+    // the entrance so reflected momentum cannot change the prescribed inlet.
+    if (x == 0 && (benchmark_flags & BENCH_OFFLINE_TUNNEL) && x_min_kind == 4) {
+        float inlet_rho = clampf((rho - mx) / (1.0f - x_min_data.x), RHO_MIN, RHO_MAX);
+        for (int q = 0; q < KQ; ++q) {
+            f_write[dist_index_64(q, cells, cell)] = feq(q, inlet_rho, x_min_data.x, x_min_data.y, x_min_data.z);
+        }
+        return;
+    }
     rho = clampf(rho, RHO_MIN, RHO_MAX);
     float inv_rho = 1.0f / fmax(1.0e-6f, rho);
     float ux = mx * inv_rho;
@@ -4387,8 +4457,20 @@ kernel void stream_collide_hydro_benchmark_step(
 
     float omega_diag = 1.0f / tau_normal_local;
     float omega_offdiag = 1.0f / tau_shear_local;
-    float s_diag = clampf(omega_diag, 0.0f, 1.95f);
-    float s_offdiag = clampf(omega_offdiag, 0.0f, 1.95f);
+    // Keep in sync with cumulant_relax_closure. Do not change the realtime kernels.
+    int offline = (benchmark_flags & BENCH_OFFLINE_TUNNEL) != 0;
+    if (offline) {
+        float mean = (central_pre[MI(2,0,0)] + central_pre[MI(0,2,0)] + central_pre[MI(0,0,2)]) / 3.0f;
+        float xx = central_pre[MI(2,0,0)] - mean, yy = central_pre[MI(0,2,0)] - mean, zz = central_pre[MI(0,0,2)] - mean;
+        float xy = central_pre[MI(1,1,0)], xz = central_pre[MI(1,0,1)], yz = central_pre[MI(0,1,1)];
+        float norm = sqrt(xx*xx + yy*yy + zz*zz + 2.0f*(xy*xy + xz*xz + yz*yz));
+        float cs = 0.16f;
+        float tau = tau_shear_local;
+        omega_diag = omega_offdiag = 2.0f / (tau + sqrt(tau*tau + 18.0f*1.41421356f*cs*cs*norm/rho));
+    }
+    float limit = offline ? 1.9999f : 1.95f;
+    float s_diag = clampf(omega_diag, 0.0f, limit);
+    float s_offdiag = clampf(omega_offdiag, 0.0f, limit);
     float eq_second = rho * CS2;
 
     central_post[MI(0, 0, 0)] = rho;
@@ -4398,6 +4480,12 @@ kernel void stream_collide_hydro_benchmark_step(
     central_post[MI(1, 1, 0)] = (1.0f - s_offdiag) * central_pre[MI(1, 1, 0)];
     central_post[MI(1, 0, 1)] = (1.0f - s_offdiag) * central_pre[MI(1, 0, 1)];
     central_post[MI(0, 1, 1)] = (1.0f - s_offdiag) * central_pre[MI(0, 1, 1)];
+    if (offline) {
+        float trace = (central_post[MI(2,0,0)] + central_post[MI(0,2,0)] + central_post[MI(0,0,2)]) / 3.0f;
+        central_post[MI(2,0,0)] += eq_second - trace;
+        central_post[MI(0,2,0)] += eq_second - trace;
+        central_post[MI(0,0,2)] += eq_second - trace;
+    }
 
     float c200 = central_post[MI(2, 0, 0)];
     float c020 = central_post[MI(0, 2, 0)];
@@ -4473,12 +4561,21 @@ kernel void stream_collide_hydro_benchmark_step(
     float uy_corr = my_corr * inv_rho_corr;
     float uz_corr = mz_corr * inv_rho_corr;
     float alpha_sponge = (benchmark_flags & BENCH_DISABLE_SPONGE) ? 0.0f : sponge_alpha(nx, ny, nz, x, y, z);
+    // Absorb outgoing structures gradually, only in the last eighth of a
+    // wind tunnel. Leave periodic validation and the realtime sponge alone.
+    int exit_buffer = offline && x_max_kind == 6;
+    if (exit_buffer) {
+        int layers = max(1, nx / 8);
+        float eta = (float)max(0, x + layers + 1 - nx) / (float)layers;
+        alpha_sponge = 0.065f * eta * eta;
+    }
     float keep_sponge = 1.0f - alpha_sponge;
     for (int q = 0; q < KQ; ++q) {
         float f_next =
             f_post_local[q] + feq(q, rho, ux, uy, uz) - feq(q, fmax(1.0e-6f, rho_corr), ux_corr, uy_corr, uz_corr);
         if (alpha_sponge > 0.0f) {
-            float f_far = feq(q, 1.0f, 0.0f, 0.0f, 0.0f);
+            float f_far = exit_buffer ? feq(q, 1.0f, x_min_data.x, x_min_data.y, x_min_data.z)
+                                      : feq(q, 1.0f, 0.0f, 0.0f, 0.0f);
             f_next = keep_sponge * f_next + alpha_sponge * f_far;
         }
         f_write[dist_index_64(q, cells, cell)] = f_next;
@@ -12023,6 +12120,15 @@ JNIEXPORT jlong JNICALL Java_com_aerodynamics4mc_runtime_NativeSimulationBridge_
         set_wind_tunnel_last_error("create_wind_tunnel_solver: unknown native exception");
         return 0L;
     }
+}
+
+JNIEXPORT jboolean JNICALL Java_com_aerodynamics4mc_runtime_NativeSimulationBridge_nativeEnableOfflineMode(
+    JNIEnv*, jclass, jlong solver_handle
+) {
+    clear_wind_tunnel_last_error();
+    if (aero_solver_enable_offline_mode(static_cast<long long>(solver_handle))) return JNI_TRUE;
+    set_wind_tunnel_last_error(wind_tunnel_solver_error("enable_offline_mode"));
+    return JNI_FALSE;
 }
 
 JNIEXPORT jboolean JNICALL Java_com_aerodynamics4mc_runtime_NativeSimulationBridge_nativeSetWindTunnelSolidMask(

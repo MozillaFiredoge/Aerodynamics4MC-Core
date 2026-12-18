@@ -26,12 +26,18 @@ sources += [root / "src/content/java/com/aerodynamics4mc/vehicle/AirResponse.jav
             root / "tools/tests/CourseWindTest.java",
             root / "src/client/java/com/aerodynamics4mc/client/ParticleWindRules.java",
             root / "tools/tests/ParticleWindRulesContractTest.java"]
+runtime = root / "src/main/java/com/aerodynamics4mc/runtime"
+sources += [runtime / f"{name}.java" for name in (
+    "AerodynamicSolver", "NativeLibraryLoader", "NativeSimulationBridge",
+    "TunnelExperiment", "TunnelGrid", "TunnelWorker")]
+sources.append(root / "tools/tests/OfflineTunnelTest.java")
 with tempfile.TemporaryDirectory(prefix="a4mc-contracts-") as output:
     subprocess.run(["javac", "--release", "17", "-d", output, *map(str, sources)], check=True)
     for test in ["com.aerodynamics4mc.api.AeroTerrainApiContractTest",
                  "com.aerodynamics4mc.api.AeroAtmosphereApiContractTest",
                  "com.aerodynamics4mc.api.WindLimitsContractTest",
                  "com.aerodynamics4mc.runtime.CoarseGridLayoutContractTest",
+                 "com.aerodynamics4mc.runtime.OfflineTunnelTest",
                  "com.aerodynamics4mc.runtime.MoistAtmosphereTest",
                  "com.aerodynamics4mc.runtime.ColdPoolTest",
                  "com.aerodynamics4mc.runtime.ThermalClimateTest",

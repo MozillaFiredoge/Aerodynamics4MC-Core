@@ -5,6 +5,7 @@ package com.aerodynamics4mc.platform.fabric;
 /*import com.aerodynamics4mc.ModTemplate;
 import com.aerodynamics4mc.client.AeroClientCommands;
 import com.aerodynamics4mc.client.AeroClientMod;
+import com.aerodynamics4mc.client.WindLabCommands;
 import com.aerodynamics4mc.network.ClientPacketHandler;
 import com.aerodynamics4mc.network.ClientServerboundPacketSender;
 import com.aerodynamics4mc.network.FabricCustomPayload;
@@ -17,6 +18,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 
 @Entrypoint("client")
 public class FabricClientEntrypoint implements ClientModInitializer {
@@ -45,6 +47,7 @@ public class FabricClientEntrypoint implements ClientModInitializer {
 					minecraft, AeroClientMod.getInstance().getIrisWindBridge().shaderPackActive());
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			WindLabCommands.disconnect();
 			AeroClientMod.getInstance().getLocalAirflowService().close();
 			AeroClientMod.getInstance().getVisualizer().clearState();
 			AeroClientMod.getInstance().getIrisWindBridge().clear();
@@ -56,6 +59,7 @@ public class FabricClientEntrypoint implements ClientModInitializer {
 			AeroClientMod.getInstance().getLocalWeatherData().clear();
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			WindLabCommands.disconnect();
 			AeroClientMod.getInstance().getLocalAirflowService().close();
 			AeroClientMod.getInstance().getIrisWindBridge().close();
 			AeroClientMod.getInstance().getWindAmbienceManager().close();
@@ -72,6 +76,8 @@ public class FabricClientEntrypoint implements ClientModInitializer {
 		WorldRenderEvents.END_MAIN.register(context -> AeroClientMod.getInstance().getWindSurfaceRenderer()
 				.render(net.minecraft.client.Minecraft.getInstance(), context.matrices(), context.consumers()));
 		WorldRenderEvents.START_MAIN.register(context -> AeroClientMod.getInstance().getIrisWindBridge().onRenderFrame());
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+				WindLabCommands.register(dispatcher));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			if (!environment.includeDedicated) {
 				AeroClientCommands.register(dispatcher, registryAccess);

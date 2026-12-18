@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Wind Lab · Aerodynamics4MC</title>
+<style>
+:root { color-scheme:dark;--bg:#080f15;--line:#263642;--dim:#9aaeba;--ink:#e8f0f2;--a:#57e3c4;--b:#ffbd72 }
+* { box-sizing:border-box }
+body { margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Microsoft YaHei",sans-serif }
+main { width:min(1540px,95%);margin:auto;padding:24px 0 }
+header,.controls,.bar,.row,footer { display:flex;align-items:center;gap:14px;flex-wrap:wrap }
+header { padding-bottom:16px }
+h1 { font-size:26px;letter-spacing:-.6px;margin:0 }
+svg { color:var(--a) }
+code,output,b,samp { font:600 14px ui-monospace,Consolas,monospace; font-variant-numeric:tabular-nums }
+code { color:var(--a);font-size:12px;letter-spacing:1.3px }
+button,select { color:inherit;background:#14232d;cursor:pointer;border:1px solid #334957;border-radius:6px;padding:7px 12px;font:inherit }
+button:hover,select:hover { border-color:var(--a) }
+input,select,button { accent-color:var(--a) }
+input[type=range] { margin:0;cursor:pointer;min-width:68px;width:120px }
+#timeline { flex:1 1 120px }
+#play { color:#06231e;background:var(--a);border-color:var(--a);min-width:88px;font-weight:650 }
+.end { margin-left:auto }
+.dim,.controls,footer { color:var(--dim);font-size:13px }
+.controls,.bar,footer { border-top:1px solid var(--line);padding:12px 0 }
+label { display:inline-flex;align-items:center;gap:8px }
+#panels { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(480px,100%),1fr));gap:18px }
+article { border:1px solid var(--line);background:#0e1921;min-width:0;border-radius:10px;overflow:hidden;--accent:var(--a) }
+article+article { --accent:var(--b) }
+article .row { padding:11px 16px;gap:10px }
+article b { color:var(--accent) }
+article output { font-size:23px;color:var(--accent) }
+canvas { width:100%;height:auto;display:block;touch-action:none }
+.solid { cursor:grab;background:radial-gradient(ellipse at 50% 60%,#102636,#050b11 75%);aspect-ratio:2.8 }
+.solid:active { cursor:grabbing }
+.cut { cursor:crosshair;aspect-ratio:2 }
+hr { border:none;border-top:1px solid var(--line);margin:0 }
+.key { height:8px;width:min(150px,26vw);background:linear-gradient(90deg,#423588,#227ebe,#12b7b0,#12293c,#d98038,#ffe191);border-radius:2px }
+#chart { height:78px;cursor:pointer }
+#probe { padding:14px 0 8px }
+#notice { margin:8vh auto;text-align:center;color:var(--a) }
+#spec { color:var(--dim);font-size:13px }
+[hidden] { display:none!important }
+@media(max-width:780px){ .end { margin-left:0 } main { padding:12px 0 } .controls,.bar,header { gap:10px } #timeline { flex-basis:35% } #lang { margin-left:auto } }
+</style>
+<main>
+<header>
+<svg width="44" height="34" viewBox="0 0 44 34" fill="none" stroke="currentColor" stroke-width="3">
+<path d="M0 10H21a4 4 0 1 0-4-4M5 17H36a6 6 0 1 0-6-6M1 24H24a4 4 0 1 1-4 4"/></svg>
+<h1>Wind Lab</h1><code>AERODYNAMICS4MC</code>
+<span id="spec" class="end"></span><button id="lang" type="button">中文</button>
+</header>
+<div id="notice">Loading the local flow field…　正在读取本地流场…</div>
+<div hidden id="view">
+<div class="bar">
+<button id="play">▶ Play</button><input type="range" id="timeline" aria-label="Time" min="0">
+<output id="time"></output><samp id="frame"></samp>
+</div>
+<div class="controls">
+<label><input id="show3d" type="checkbox" checked><span data-zh="三维等值面">3D isosurface</span></label>
+<label>Q <input id="q" type="range" min="-3.5" max="-0.4" value="-1.85" step="0.05"><output id="level"></output></label>
+<span data-zh="拖动旋转，滚轮缩放">Drag to orbit, scroll to zoom</span>
+<button id="reset" data-zh="重置视角">Reset camera</button>
+<label class="end"><span data-zh="风速">Speed</span> 0 <i class="key"></i> ≥ 16 m/s</label>
+</div>
+<div id="panels"></div>
+<div class="controls">
+<select id="axis" aria-label="Plane"><option value="top" data-zh="俯视">Top</option><option value="side" data-zh="侧视">Side</option></select>
+<label><span data-zh="切片">Slice</span><input id="layer" type="range" min="0"><output id="depth"></output></label>
+<label><input type="checkbox" id="lines" checked><span data-zh="平面流线">Projected streamlines</span></label>
+<span class="end" data-zh="在切片上点击或拖动，移动两侧的同一个探针">Click or drag on a slice to move the shared probe</span>
+</div>
+<hr>
+<div class="row" id="probe"><strong data-zh="探针记录">Probe history</strong><samp id="coord"></samp>
+<span class="dim" data-zh="采样位置相对风洞中心，单位为格">Blocks from tunnel centre</span><output class="end" id="difference"></output></div>
+<canvas id="chart" width="2400" height="150" aria-label="Probe history"></canvas>
+<footer>
+<span data-zh="静态碰撞体 · 瞬时速度 · 出口缓冲区用斜线标记 · 仅用于定性观察">Static collision shapes · Instantaneous speed · Hatched outlet buffer · Qualitative use only</span>
+<button class="end" id="csv" data-zh="导出探针 CSV">Save probe CSV</button>
+</footer>
+</div></main>
+<template id="panel"><article>
+<div class="row"><b></b><span class="name"></span><span class="dim end" data-zh="沿风向">Along wind</span><samp class="vx"></samp><span class="dim" data-zh="风速">Speed</span><output></output></div>
+<canvas class="solid" width="1120" height="400"></canvas>
+<canvas class="cut" width="1024" height="512"></canvas>
+</article></template>
+<script>
+'use strict';
+/*DATA*/
+/*MESH*/
+/*UI*/
+</script>
+</html>

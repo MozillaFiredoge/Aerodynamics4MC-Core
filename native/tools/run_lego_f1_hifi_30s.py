@@ -132,6 +132,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--solid-dilate", type=int, default=1)
     parser.add_argument("--physical-car-length", type=float, default=0.12, help="Physical car length in meters")
     parser.add_argument("--air-nu", type=float, default=1.5e-5, help="Air kinematic viscosity in m^2/s")
+    parser.add_argument("--legacy-viscosity", action="store_true", help="Reproduce the previous 1.95 relaxation cap")
     parser.add_argument("--velocity", type=float, default=30.0, help="Inlet velocity in m/s")
     parser.add_argument("--seconds", type=float, default=30.0, help="Physical output duration after warmup")
     parser.add_argument(
@@ -270,6 +271,7 @@ def compute_timing(
     dt = args.dt if args.dt is not None else args.target_lattice_velocity * dx / args.velocity
     playback_seconds = args.video_seconds if args.video_seconds is not None else args.seconds
     frames = args.frames if args.frames is not None else max(1, int(round(playback_seconds * args.fps)))
+    playback_seconds = frames / args.fps
     steps_per_frame = args.steps_per_frame
     if steps_per_frame is None:
         frame_dt = args.seconds / max(frames, 1)
@@ -278,6 +280,9 @@ def compute_timing(
     warmup_steps = max(0, int(round(args.warmup_seconds / dt)))
     lattice_velocity = args.velocity * dt / dx
     lattice_nu = args.air_nu * dt / (dx * dx)
+    limit = 1.95 if args.legacy_viscosity else 1.9999
+    rate = min(limit, 1.0 / (0.5 + 3.0 * min(0.12, max(1e-7, lattice_nu))))
+    collision_nu = (1.0 / rate - 0.5) / 3.0
     car_re = args.velocity * args.physical_car_length / args.air_nu
     cell_re = lattice_velocity / max(lattice_nu, 1.0e-30)
     mach_lattice = lattice_velocity / math.sqrt(1.0 / 3.0)
@@ -293,6 +298,9 @@ def compute_timing(
         "warmup_steps": warmup_steps,
         "lattice_velocity": lattice_velocity,
         "lattice_nu": lattice_nu,
+        "relaxation_limit": limit,
+        "collision_lattice_nu": collision_nu,
+        "collision_car_re": lattice_velocity * car_cells / collision_nu,
         "car_reynolds": car_re,
         "cell_reynolds": cell_re,
         "mach_lattice": mach_lattice,
@@ -428,6 +436,8 @@ def print_estimate(
     print(f"[server] estimated_classic_solver_memory={estimated_solver_bytes / (1024 ** 3):.1f} GiB")
     if "npz" in q_outputs:
         print("[server] warning: per-frame Q NPZ output can still be very large over 30s")
+    if not math.isclose(timing["collision_lattice_nu"], timing["lattice_nu"], rel_tol=1.0e-5):
+        print(f"[server] viscosity limited: collision-only Re estimate {timing['collision_car_re']:.6g}")
     if timing["lattice_nu"] < 1.0e-4:
         print("[server] warning: lattice_nu is very low; this is a high-Re visual run, not a strict V&V case")
 
@@ -451,6 +461,11 @@ def main() -> int:
                 "[server] warning: render output disabled: "
                 f"{render_reason}. Install EGL/libOSMesa or run under Xvfb to enable PyVista renders."
             )
+    if not all(math.isfinite(v) and v > 0 for v in (
+        args.fps, args.velocity, args.physical_car_length, args.air_nu, args.density, args.target_lattice_velocity,
+        *(v for v in (args.dx, args.dt, args.frames, args.steps_per_frame) if v is not None)
+    )):
+        raise SystemExit("Physical scales, fps and explicit step/frame counts must be positive and finite")
     if args.readback_stride <= 0:
         raise SystemExit("readback-stride must be positive")
     if args.q_frame_every <= 0:
@@ -649,6 +664,11 @@ def main() -> int:
     times_q: list[float] = []
     times_write: list[float] = []
     try:
+        if not args.legacy_viscosity:
+            if not hasattr(lib, "aero_solver_enable_offline_mode"):
+                raise SystemExit("Rebuild the native solver for offline viscosity or specify --legacy-viscosity")
+            if not lib.aero_solver_enable_offline_mode(handle.value):
+                raise SystemExit(f"offline viscosity failed: {bench.native_error(lib)}")
         runtime = bench.runtime_info(lib)
         print(f"[server] runtime={runtime}")
         if not args.allow_cpu_fallback and not runtime.startswith("opencl|"):
@@ -752,6 +772,9 @@ def main() -> int:
                         readback_value_count,
                     ):
                         raise SystemExit(f"frame {frame} atlas readback failed: {bench.native_error(lib)}")
+                    # extract_flow_atlas returns raw lattice velocities. The full-step
+                    # readback already uses SI units. Leave the pressure channel alone.
+                    flow_np[..., :3] *= float(timing["dx"]) / float(timing["dt"])
                     readback_ms = (perf_counter() - readback_start) * 1000.0
                     times_readback.append(readback_ms)
             else:
@@ -788,6 +811,9 @@ def main() -> int:
                 velocity = np.ascontiguousarray(flow_np[..., :3], dtype=np.float32)
                 q_dx = float(timing["dx"]) * args.readback_stride
                 q, speed = qpost.compute_q_criterion(velocity, q_dx, solid_np)
+                if not np.isfinite(q).all() or not np.isfinite(flow_np).all():
+                    raise SystemExit(f"Non-finite data at frame {frame}. Stopping before export.")
+                max_speed = float(speed.max())
                 q_ms = (perf_counter() - q_start) * 1000.0
                 times_q.append(q_ms)
 

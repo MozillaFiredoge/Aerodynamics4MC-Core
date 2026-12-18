@@ -1211,6 +1211,10 @@ public final class NativeSimulationBridge {
             : 0L;
     }
 
+    boolean enableOfflineMode(long solverHandle) {
+        return LOADED && solverHandle != 0L && nativeEnableOfflineMode(solverHandle);
+    }
+
     public boolean setWindTunnelSolidMask(long solverHandle, int nx, int ny, int nz, byte[] solidMask) {
         int cells = checkedCellCount(nx, ny, nz);
         return LOADED
@@ -1928,6 +1932,8 @@ public final class NativeSimulationBridge {
         float dxMeters,
         float dtSeconds
     );
+
+    private static native boolean nativeEnableOfflineMode(long solverHandle);
 
     private static native boolean nativeSetWindTunnelSolidMask(long solverHandle, byte[] solidMask);
 

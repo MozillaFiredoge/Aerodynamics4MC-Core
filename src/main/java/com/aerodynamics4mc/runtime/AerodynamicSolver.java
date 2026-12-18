@@ -86,6 +86,13 @@ public final class AerodynamicSolver implements AutoCloseable {
         return dtSeconds;
     }
 
+    void enableOfflineMode() {
+        ensureOpen();
+        if (!bridge.enableOfflineMode(handle)) {
+            throw new IllegalStateException("offline viscosity: " + bridge.windTunnelLastError());
+        }
+    }
+
     public void setSolidMask(byte[] solidMask) {
         ensureOpen();
         if (solidMask == null || solidMask.length != cells) {

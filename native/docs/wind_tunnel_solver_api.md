@@ -123,6 +123,35 @@ int run_case(const uint8_t* solid, float* out_flow) {
 }
 ```
 
+## Optional offline mode
+
+[Wind Lab](../../docs/wind-lab.md) runs one classic D3Q27 solver in a separate process. To select the same numerical scheme in a C client, call the following after creation and before the first step or advance.
+
+```c
+if (!aero_solver_enable_offline_mode(solver)) {
+    aero_solver_destroy(solver);
+    return 0;
+}
+```
+
+The choice lasts for that handle. Changing it after stepping fails. Omitting the call keeps the previous behaviour. The one-shot convenience function also uses the default.
+
+The offline scheme separates the trace relaxation, estimates local subgrid stress from the deviatoric second moment with a Smagorinsky coefficient of 0.16 and raises the shear relaxation limit from 1.95 to 1.9999. With `nu_lattice = (1 / omega - 0.5) / 3`, the minimum is about 8.33e-6 instead of 0.00427. Local dissipation can increase it. The requested viscosity and Reynolds number alone do not describe the resolved flow.
+
+For positive X wind, the offline tunnel reconstructs the inlet with the prescribed velocity, reflects the normal populations on symmetry faces and uses a first-order convective outlet. The last eighth of the tunnel damps disturbances towards the inlet state. Exclude it from wake measurements. Keep lattice speed low and check convergence separately. Removing the frame-time budget does not remove the stability constraints.
+
+The Minecraft preset uses a 10 m/s inlet, lattice speed 0.05 and 1–4 cells/m. At those scales even the offline floor exceeds the requested molecular viscosity of air. Use the replay for qualitative comparisons. Q surfaces are computed from the stored, quantized velocity field.
+
+To compare viscosity against periodic shear-wave decay and check obstacle sensitivity, run from the mod repository with Python and NumPy. Substitute the library path for your platform.
+
+```sh
+python3 native/tests/test_offline_viscosity.py --dll native/dist/natives/linux-x86_64/libaero_lbm.so --cpu
+python3 native/tests/test_offline_viscosity.py --dll native/dist/natives/linux-x86_64/libaero_lbm.so
+python3 tools/check-integration-contracts.py
+```
+
+The first two commands test the native CPU and OpenCL paths. The Java contracts cover selection geometry, vector packing and rejection of unstable fields. To exercise the OpenCL worker end to end, compile `tools/tests/OfflineTunnelTest.java` against a built Core JAR and run `com.aerodynamics4mc.runtime.OfflineTunnelTest` with both on the classpath and an output directory as its argument.
+
 ## Restart From Previous Flow
 
 Use `aero_solver_set_flow_state` to initialize/restart a solver from a previous macro field:
@@ -230,7 +259,11 @@ All faces are periodic.
 
 ## Units
 
-Public API velocities are meters per second.
+Boundary velocities, macro-field input and the full output of `aero_solver_step_wind_tunnel` are in meters per second. The fast readback `aero_solver_extract_flow_atlas` returns raw lattice velocities, even at stride 1. Convert only the first three channels by multiplying by `dx / dt`. Derivatives on a strided atlas use spacing `stride * dx`.
+
+`native/tools/run_lego_f1_hifi_30s.py` enables the offline scheme by default and exports speed in m/s and Q in s⁻² for both readback paths. Use `--legacy-viscosity` to compare the previous collision and boundary scheme. The reported `collision_car_re` considers the relaxation cap before any local subgrid contribution.
+
+The Minecraft worker stores a gzip stream of consecutive frames in `flow.gz`. Each cell has three little-endian signed 16-bit values, ordered as above, with `-32768` in the first channel marking a solid. Multiply fluid components by `10 / 128` to recover m/s in the current preset. Its `solid.bin` uses one byte per cell in the same order. The HTML embeds the grid shape, scale, frame interval, direction and encoded fields.
 
 Internally the solver uses lattice velocity:
 
