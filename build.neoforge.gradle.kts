@@ -48,6 +48,7 @@ mixins {
 			"CampfireDraftMixin",
 			"ArrowFlightMixin",
 			"ItemAirMixin",
+			"RoomBlockChangeMixin",
 			"ServerWorldBlockStateMixin",
 			"event.LevelChunkMixin"
 		)

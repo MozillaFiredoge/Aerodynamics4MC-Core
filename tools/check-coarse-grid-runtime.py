@@ -15,6 +15,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--skip-build", action="store_true", help="Use an already built jar and server launch arguments")
+parser.add_argument("--room-cost", action="store_true", help="Measure cabin and open-shed callbacks on the test server")
 parser.add_argument("--weather-origin", choices=("flat", "cove", "natural", "worldgen"),
                     help="Run the terrain probe and thermal weather integration tests in a disposable world")
 parser.add_argument("--wind-seed", type=int, metavar="SEED",
@@ -47,6 +48,9 @@ if args.greenhouse_trip and not args.prepare_greenhouse:
     parser.error("--greenhouse-trip requires --prepare-greenhouse DIR")
 prepare_dir = (args.prepare_flight or args.prepare_storm or args.prepare_greenhouse or args.prepare_cabins
                or args.prepare_crosswind or args.prepare_passage)
+if args.room_cost and (prepare_dir or args.weather_origin or args.weather_days is not None
+                       or args.front_days is not None or args.wind_seed is not None):
+    parser.error("--room-cost needs a separate run")
 if args.front_days is not None:
     if not 1 <= args.front_days <= 30 or prepare_dir or args.weather_origin or args.weather_days is not None or args.wind_only:
         parser.error("--front-days needs 1–30 days and optionally --wind-seed")
@@ -105,7 +109,10 @@ checks = ["GreenhouseRuntimeTest", "RoomClimateRuntimeTest", "ContentRecipesRunt
           "ChimneyRuntimeTest", "WindLineRuntimeTest", "FeatherRuntimeTest", "CoarseGridConcurrencyTest",
           "WeatherAtmosphereRuntimeTest", "WindSpeedRuntimeTest"]
 sources = checks + ["SailingRuntimeTest", "WindTunnelRuntimeTest"]
-if args.front_days:
+if args.room_cost:
+    checks = ["RoomCostBenchmark"]
+    sources = checks + ["WindLineRuntimeTest", "WindTunnelRuntimeTest", "SailingRuntimeTest"]
+elif args.front_days:
     checks = sources = ["WeatherFrontTrial"]
 elif args.sailing_checkpoints:
     checks = sources = ["WindResourceRuntimeTest"]
@@ -242,7 +249,7 @@ if completed.returncode or not result.exists() or result.read_text().strip() != 
     print("\n".join(log.read_text().splitlines()[-50:]))
     raise SystemExit(f"Isolated server check failed; see {log}")
 for line in log.read_text().splitlines():
-    if line.startswith(("ORIGIN ", "THERMAL ", "RESOURCE ", "GARDEN_TRIP ")) or any(tag in line for tag in ("GREENHOUSE_PASS", "ROOM_CLIMATE_PASS", "WIND_LINE_PASS", "CHIMNEY_PASS", "COARSE_GRID_", "CONTENT_RECIPES_PASS", "WIND_TUNNEL_PASS", "SAILING_PASS", "WORKSHOP_PASS")):
+    if line.startswith(("ORIGIN ", "THERMAL ", "RESOURCE ", "GARDEN_TRIP ", "COST tick ")) or any(tag in line for tag in ("GREENHOUSE_PASS", "ROOM_CLIMATE_PASS", "WIND_LINE_PASS", "CHIMNEY_PASS", "COARSE_GRID_", "CONTENT_RECIPES_PASS", "WIND_TUNNEL_PASS", "SAILING_PASS", "WORKSHOP_PASS")):
         print(line)
 if args.front_days:
     subprocess.run([sys.executable, str(root / "tools/weather-front.py"), str(server),

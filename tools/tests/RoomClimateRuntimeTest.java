@@ -146,6 +146,29 @@ public final class RoomClimateRuntimeTest {
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
             world.removeBlock(fire.offset(i, 4, j), false);
         }
+        // Exercise the scheduled path without a manual scan hiding a stale survey.
+        tick(world, fire, face, 1);
+        check(world.getBlockState(face).getValue(RoomGaugeBlock.READING) == 0, "stale reading after roof removal");
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+            world.setBlock(fire.offset(i, 4, j), wood, 2);
+        }
+        tick(world, fire, face, 1);
+        check(world.getBlockState(face).getValue(RoomGaugeBlock.READING) > 0, "failed survey survived roof repair");
+        world.setBlock(fire, air, 2);
+        world.setBlock(face, wood, 2);
+        world.setBlock(face.west(), wood, 2);
+        var odd = fire.above();
+        world.setBlock(odd, camp, 2);
+        var clock = world.getServer().getWorldData().overworldData();
+        clock.setGameTime(world.getGameTime() + 2500); // drop the previous heat history
+        for (int k = 0; k < 60; k++) {
+            clock.setGameTime(world.getGameTime() + 1);
+            AeroBlockBehaviors.campfireTick(world, odd);
+        }
+        check(RoomClimate.measure(world, odd).rise() > 0, "unmonitored odd-height campfire never warmed the room");
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+            world.setBlock(fire.offset(i, 4, j), air, 2);
+        }
         check(RoomClimate.measure(world, fire) == null, "open sky classified as room");
         var far = fire.offset(8192, 0, 8192);
         check(RoomClimate.measure(world, far) == null

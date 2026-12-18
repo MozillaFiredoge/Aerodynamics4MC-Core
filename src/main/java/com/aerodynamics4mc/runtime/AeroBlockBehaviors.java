@@ -73,7 +73,19 @@ public final class AeroBlockBehaviors {
 		for (Provider provider : PROVIDERS) provider.onCampfireTick(world, pos);
 	}
 
+	public static void chunkChanged(ServerLevel world, int chunkX, int chunkZ) {
+		for (Provider provider : PROVIDERS) provider.onChunkChanged(world, chunkX, chunkZ);
+	}
+
+	public static void blockChanged(ServerLevel world, BlockPos pos, BlockState previous, BlockState state) {
+		for (Provider provider : PROVIDERS) provider.onBlockChanged(world, pos, previous, state);
+	}
+
 	public interface Provider {
+		default void onChunkChanged(ServerLevel world, int chunkX, int chunkZ) {}
+
+		default void onBlockChanged(ServerLevel world, BlockPos pos, BlockState previous, BlockState state) {}
+
 		default void onCampfireTick(ServerLevel world, BlockPos pos) {}
 
 		default boolean isFan(BlockState state) {

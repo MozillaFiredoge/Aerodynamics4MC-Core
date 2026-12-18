@@ -870,6 +870,7 @@ public final class AeroServerRuntime {
 	}
 
 	public void onChunkLoad(ServerLevel world, LevelChunk chunk) {
+		AeroBlockBehaviors.chunkChanged(world, chunk.getPos().getMinBlockX() >> 4, chunk.getPos().getMinBlockZ() >> 4);
 		runMainThreadCallbackProfiledUnlocked(CALLBACK_PHASE_CHUNK_LOAD, () -> {
 			if (!shouldRunServerAuthoritativeL2()) {
 				return;
@@ -896,6 +897,7 @@ public final class AeroServerRuntime {
 	}
 
 	public void onChunkUnload(ServerLevel world, LevelChunk chunk) {
+		AeroBlockBehaviors.chunkChanged(world, chunk.getPos().getMinBlockX() >> 4, chunk.getPos().getMinBlockZ() >> 4);
 		runMainThreadCallbackProfiledUnlocked(CALLBACK_PHASE_CHUNK_UNLOAD, () -> {
 			if (!shouldRunServerAuthoritativeL2()) {
 				return;

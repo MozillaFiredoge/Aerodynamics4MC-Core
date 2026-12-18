@@ -28,8 +28,10 @@ public final class RoomGaugeBlockEntity extends BlockEntity {
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, RoomGaugeBlockEntity gauge) {
-        if (!(level instanceof ServerLevel world) || Math.floorMod(world.getGameTime() + pos.asLong(), 10) != 0) return;
-        var room = RoomClimate.monitor(world, RoomGaugeBlock.interior(pos, state));
+        if (!(level instanceof ServerLevel world) || !RoomClimate.due(world.getGameTime(), pos, 1)) return;
+        var sample = RoomClimate.monitor(world, RoomGaugeBlock.interior(pos, state));
+        if (sample == null) return; // Retry next cycle without clearing the comparator or granting crop time.
+        var room = sample.reading();
         int reading = RoomGaugeBlock.reading(state, room);
         if (room == null) gauge.remember(0);
         if (room != null && room.greenhouse() != null) {

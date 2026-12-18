@@ -12,7 +12,9 @@ import com.aerodynamics4mc.particle.ModParticles;
 import com.aerodynamics4mc.platform.Platform;
 import com.aerodynamics4mc.runtime.AeroBlockBehaviors;
 import com.aerodynamics4mc.vehicle.ModEntities;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 //? neoforge {
@@ -40,7 +42,17 @@ public final class BuiltinAeroContentBootstrap implements AeroContentBootstrap {
 		com.aerodynamics4mc.content.ArrowFlight.register(com.aerodynamics4mc.vehicle.FlightAir::shot);
 		AeroBlockBehaviors.register(new AeroBlockBehaviors.Provider() {
 			@Override
-			public void onCampfireTick(net.minecraft.server.level.ServerLevel world, net.minecraft.core.BlockPos pos) {
+			public void onChunkChanged(ServerLevel world, int x, int z) {
+				RoomClimate.chunkChanged(world, x, z);
+			}
+
+			@Override
+			public void onBlockChanged(ServerLevel world, BlockPos pos, BlockState previous, BlockState state) {
+				RoomClimate.blockChanged(world, pos, previous, state);
+			}
+
+			@Override
+			public void onCampfireTick(ServerLevel world, BlockPos pos) {
 				ChimneyDraft.tick(world,pos);
 				RoomClimate.tick(world, pos);
 			}

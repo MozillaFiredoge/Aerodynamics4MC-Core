@@ -56,6 +56,7 @@ mixins {
 			"CampfireDraftMixin",
 			"ArrowFlightMixin",
 			"ItemAirMixin",
+			"RoomBlockChangeMixin",
 			"ServerWorldBlockStateMixin"
 		)
 	}

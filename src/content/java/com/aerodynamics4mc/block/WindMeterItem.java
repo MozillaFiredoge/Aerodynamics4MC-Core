@@ -167,7 +167,7 @@ public final class WindMeterItem extends Item {
 		}
 		if (block instanceof CampfireBlock) {
 			if (context.getLevel() instanceof ServerLevel server && ChimneyDraft.sample(server,clicked.above()).height()==0
-					&& RoomClimate.monitor(server, clicked.above()) == null) {
+					&& RoomClimate.measure(server, clicked.above()) == null) {
 				player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.build_flue")
 						.withStyle(ChatFormatting.GOLD), false);
 			}
