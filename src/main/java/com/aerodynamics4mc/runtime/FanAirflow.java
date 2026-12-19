@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,6 +19,30 @@ public final class FanAirflow {
     private FanAirflow() {
     }
 
+    /** The footprint always extends in the facing direction, including on suction. */
+    public record Outlet(Direction facing, double speed, double range, boolean create) {
+        public double speedAt(double distance) {
+            if (distance < 0.5 || distance > Math.min(AeroServerRuntime.DUCT_JET_RANGE, range + 0.5)) return 0;
+            double travel = Math.max(0, distance - 1);
+            return create ? speed * (1 - 0.65 * travel / range) : speed / (1 + OPEN_LOSS_PER_BLOCK * travel);
+        }
+    }
+
+    public static boolean isFanEntity(BlockEntity entity) {
+        return AeroBlockBehaviors.isFanBlockEntity(entity) || CreateFanAirflow.isFan(entity.getBlockState());
+    }
+
+    public static Outlet outlet(ServerLevel world, BlockPos pos, BlockState state) {
+        if (CreateFanAirflow.isFan(state)) return CreateFanAirflow.outlet(world, pos);
+        return freeJet(state);
+    }
+
+    public static Outlet freeJet(BlockState state) {
+        if (!AeroBlockBehaviors.isFan(state)) return null;
+        return new Outlet(AeroBlockBehaviors.fanFacing(state), AeroServerRuntime.runtimeFanSpeedMetersPerSecond(),
+                AeroServerRuntime.DUCT_JET_RANGE, false);
+    }
+
     public record Reading(Vec3 velocity, int nearestFanDistance) {
         private static final Reading STILL = new Reading(Vec3.ZERO, 0);
 
@@ -27,7 +52,41 @@ public final class FanAirflow {
     }
 
     public static Reading sample(ServerLevel world, BlockPos point) {
-        return sample(world, point, null);
+        return sample(world, point, null, false).nativeFan();
+    }
+
+    /** Only instruments and free structures opt into external currents. */
+    public record Measurement(Reading nativeFan, Vec3 velocity, boolean blowing, boolean sucking) {
+        public static final Measurement STILL = new Measurement(Reading.STILL, Vec3.ZERO, false, false);
+
+        public static Measurement external(Vec3 velocity, boolean blowing, boolean sucking) {
+            return new Measurement(Reading.STILL, velocity, blowing, sucking);
+        }
+
+        Measurement withIncoming(Measurement current, MovingAir.Frame frame) {
+            if (current == STILL) return this;
+            Vec3 incoming = frame == null ? current.velocity : frame.toDeck().apply(current.velocity);
+            return new Measurement(nativeFan, velocity.add(incoming),
+                    blowing || current.blowing, sucking || current.sucking);
+        }
+
+        public boolean hasFan() {
+            return nativeFan.nearestFanDistance() > 0 || blowing || sucking || velocity.lengthSqr() > 0;
+        }
+    }
+
+    public static Measurement measure(ServerLevel world, BlockPos point) {
+        Measurement local = measureFixed(world, point);
+        if (!MovingAir.hasJets() || !isOpen(world, point)) return local;
+        Vec3 center = Vec3.atCenterOf(point);
+        var frame = MovingAir.at(world, center, null);
+        // On a plot, project the sample out to the bay and rotate the incoming air back to deck axes.
+        var incoming = frame == null ? MovingAir.jets(world, center, null) : frame.externalJets(world);
+        return local.withIncoming(incoming, frame);
+    }
+
+    public static Measurement measureFixed(ServerLevel world, BlockPos point) {
+        return sample(world, point, null, CreateFanAirflow.available());
     }
 
     /**
@@ -35,18 +94,21 @@ public final class FanAirflow {
      * visible fan in direction order applies the entire vector exactly once.
      */
     public static Vec3 transportVelocity(ServerLevel world, BlockPos point, BlockPos emitter) {
-        return sample(world, point, emitter).velocity();
+        return sample(world, point, emitter, false).velocity();
     }
 
-    private static Reading sample(ServerLevel world, BlockPos point, BlockPos emitter) {
+    private static Measurement sample(ServerLevel world, BlockPos point, BlockPos emitter, boolean create) {
         if (!isOpen(world, point)) {
-            return Reading.STILL;
+            return Measurement.STILL;
         }
         Vec3 velocity = Vec3.ZERO;
+        Vec3 external = Vec3.ZERO;
+        boolean blowing = false, sucking = false;
         int nearest = Integer.MAX_VALUE;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (Direction towardFan : DIRECTIONS) {
             cursor.set(point);
+            boolean nativePath = true;
             for (int distance = 1; distance <= AeroServerRuntime.DUCT_JET_RANGE; distance++) {
                 cursor.move(towardFan);
                 if (!isLoaded(world, cursor)) {
@@ -56,11 +118,21 @@ public final class FanAirflow {
                 if (state.isAir()) {
                     continue;
                 }
-                if (AeroBlockBehaviors.isFan(state)) {
+                if (create && CreateFanAirflow.isFan(state)) {
+                    Direction outward = towardFan.getOpposite();
+                    Outlet outlet = CreateFanAirflow.outlet(world, cursor);
+                    if (outlet == null || outlet.facing != outward) break;
+                    double speed = outlet.speedAt(distance);
+                    blowing |= speed > 0;
+                    sucking |= speed < 0;
+                    external = external.add(outward.getStepX() * speed, outward.getStepY() * speed, outward.getStepZ() * speed);
+                    break;
+                }
+                if (nativePath && AeroBlockBehaviors.isFan(state)) {
                     Direction facing = AeroBlockBehaviors.fanFacing(state);
                     if (facing == towardFan.getOpposite()) {
                         if (emitter != null && nearest == Integer.MAX_VALUE && !cursor.equals(emitter)) {
-                            return Reading.STILL;
+                            return Measurement.STILL;
                         }
                         double speed = centrelineSpeed(world, cursor, facing, distance);
                         velocity = velocity.add(facing.getStepX() * speed, facing.getStepY() * speed, facing.getStepZ() * speed);
@@ -69,11 +141,15 @@ public final class FanAirflow {
                     break;
                 }
                 if (!isOpen(world, cursor, state)) {
-                    break;
+                    if (!create || state.isCollisionShapeFullBlock(world, cursor)) break;
+                    // Create can send a current through water, fire and partial blocks.
+                    nativePath = false;
                 }
             }
         }
-        return nearest == Integer.MAX_VALUE ? Reading.STILL : new Reading(velocity, nearest);
+        if (nearest == Integer.MAX_VALUE && !blowing && !sucking) return Measurement.STILL;
+        Reading own = nearest == Integer.MAX_VALUE ? Reading.STILL : new Reading(velocity, nearest);
+        return new Measurement(own, blowing || sucking ? velocity.add(external) : velocity, blowing, sucking);
     }
 
     private static double centrelineSpeed(ServerLevel world, BlockPos fan, Direction facing, int distance) {

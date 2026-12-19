@@ -6,6 +6,7 @@ import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftWindApi;
 import com.aerodynamics4mc.runtime.AeroServerRuntime;
 import com.aerodynamics4mc.runtime.StormWatch;
+import com.aerodynamics4mc.runtime.MovingAir;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +20,7 @@ public class WindVaneBlockEntity extends BlockEntity {
     private static final double CALM_HORIZONTAL_SPEED_MPS = 0.15;
 
     private StormWatch watch;
+    private MovingAir.Reading aboard;
     private GameplayWindSample lastSample = GameplayWindSample.ZERO;
     private Direction lastDirection = Direction.NORTH;
     private long lastSampleTick = -1L;
@@ -32,7 +34,7 @@ public class WindVaneBlockEntity extends BlockEntity {
             return;
         }
         long time = serverWorld.getGameTime();
-        if (Math.floorMod(time + pos.asLong(), SAMPLE_INTERVAL_TICKS) != 0L) {
+        if (Math.floorMod(time + pos.asLong(), blockEntity.aboard == null ? SAMPLE_INTERVAL_TICKS : 5L) != 0L) {
             return;
         }
         blockEntity.sampleNow(serverWorld, state);
@@ -40,16 +42,19 @@ public class WindVaneBlockEntity extends BlockEntity {
 
     public void sampleNow(ServerLevel world, BlockState state) {
         Vec3 samplePos = new Vec3(worldPosition.getX() + 0.5, worldPosition.getY() + 1.4, worldPosition.getZ() + 0.5);
-        GameplayWindSample sample = AeroMinecraftWindApi.sampleGameplay(world, samplePos, SamplePolicy.GAMEPLAY_SERVER_ONLY);
-        watch = AeroServerRuntime.stormWatchAt(world, worldPosition);
+        var frame = MovingAir.at(world, samplePos, null);
+        aboard = frame == null ? null : frame.read(world);
+        GameplayWindSample sample = aboard != null ? aboard.weather()
+                : AeroMinecraftWindApi.sampleGameplay(world, samplePos, SamplePolicy.GAMEPLAY_SERVER_ONLY);
+        watch = AeroServerRuntime.stormWatchAt(world, aboard == null ? worldPosition : aboard.position());
         lastSample = sample;
         lastSampleTick = world.getGameTime();
-        if (!sample.hasFlow()) {
+        if (aboard == null && !sample.hasFlow()) {
             setChanged();
             return;
         }
 
-        Vec3 effective = AeroMinecraftVectors.effectiveVelocity(sample);
+        Vec3 effective = aboard != null ? aboard.local() : AeroMinecraftVectors.effectiveVelocity(sample);
         double horizontalSpeed = Math.sqrt(effective.x * effective.x + effective.z * effective.z);
         if (!(horizontalSpeed >= CALM_HORIZONTAL_SPEED_MPS)) {
             setChanged();
@@ -62,6 +67,10 @@ public class WindVaneBlockEntity extends BlockEntity {
             world.setBlock(worldPosition, state.setValue(WindVaneBlock.FACING, direction), 3);
         }
         setChanged();
+    }
+
+    public MovingAir.Reading aboard() {
+        return aboard;
     }
 
     public StormWatch watch() {

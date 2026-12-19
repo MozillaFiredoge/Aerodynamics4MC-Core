@@ -1,6 +1,7 @@
 package com.aerodynamics4mc.compat.createaeronautics;
 
 import com.aerodynamics4mc.ModTemplate;
+import com.aerodynamics4mc.runtime.MovingAir;
 import com.github.razorplay.packet_handler.network.IPacket;
 import com.github.razorplay.packet_handler.network.PacketTCP;
 
@@ -31,6 +32,7 @@ public final class CreateAeronauticsCompat {
 			return;
 		}
 		CreateAeronauticsContraptionMovement.register();
+		MovingAir.register(ShipInstruments::locate, StructureWind.INSTANCE::jetsAt);
 		ModTemplate.LOGGER.info("Create Aeronautics compat initialized");
 	}
 

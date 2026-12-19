@@ -113,6 +113,10 @@ public class WindVaneBlock extends BaseEntityBlock {
         }
         vane.sampleNow(serverWorld, state);
         showWatch(player, vane.watch());
+        if (vane.aboard() != null) {
+            WindMeterItem.showAboard(player, vane.aboard());
+            return InteractionResult.SUCCESS;
+        }
         if (!vane.hasSample()) {
             player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_vane.no_flow").withStyle(ChatFormatting.GRAY), false);
             return InteractionResult.SUCCESS;

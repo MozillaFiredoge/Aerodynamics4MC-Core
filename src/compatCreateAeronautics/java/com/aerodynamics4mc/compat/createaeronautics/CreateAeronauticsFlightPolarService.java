@@ -68,39 +68,18 @@ public final class CreateAeronauticsFlightPolarService {
 	private final CreateAeronauticsPolarCache polarCache = CreateAeronauticsPolarCache.INSTANCE;
 
 	private volatile boolean forceApplyEnabled = true;
-	private volatile long physicsTicks;
-	private double disabledStatusSeconds;
 	private Snapshot lastSnapshot = Snapshot.empty();
 
 	private CreateAeronauticsFlightPolarService() {
 	}
 
-	public void physicsTick(ServerLevel world, double timeStepSeconds) {
-		if (world == null || !Double.isFinite(timeStepSeconds) || timeStepSeconds <= 0.0) {
-			return;
-		}
-		physicsTicks++;
+	// Scanning full plots is a diagnostic operation. Actual airfoil forces run in the lift provider.
+	private void refreshDiagnostics(ServerLevel world) {
 		boolean providerApplyEnabled = forceApplyEnabled;
-		if (!providerApplyEnabled) {
-			disabledStatusSeconds += timeStepSeconds;
-			if (disabledStatusSeconds < 1.0) {
-				return;
-			}
-			disabledStatusSeconds = 0.0;
-		} else {
-			disabledStatusSeconds = 0.0;
-		}
-
 		int scannedSubLevels = 0;
 		int wingSubLevels = 0;
 		Snapshot newestSnapshot = null;
 		List<Object> candidates = candidateServerSubLevels(world);
-		if (candidates.isEmpty()) {
-			if (!lastSnapshot.hasWing()) {
-				lastSnapshot = Snapshot.noWing(0, 0, providerApplyEnabled);
-			}
-			return;
-		}
 		for (Object subLevel : candidates) {
 			if (scannedSubLevels >= MAX_SUBLEVELS_PER_PASS) {
 				break;
@@ -109,7 +88,7 @@ public final class CreateAeronauticsFlightPolarService {
 			if (isRemoved(subLevel)) {
 				continue;
 			}
-			Snapshot snapshot = sampleSubLevel(world, subLevel, false, providerApplyEnabled, timeStepSeconds);
+			Snapshot snapshot = sampleSubLevel(world, subLevel, false, providerApplyEnabled, STATUS_SAMPLE_SECONDS);
 			if (snapshot.hasWing()) {
 				wingSubLevels++;
 				newestSnapshot = snapshot;
@@ -195,6 +174,7 @@ public final class CreateAeronauticsFlightPolarService {
 
 	public List<String> statusLines(ServerLevel world, Object subLevel) {
 		if (world == null || subLevel == null) {
+			if (world != null) refreshDiagnostics(world);
 			return statusLines();
 		}
 		Snapshot snapshot = sampleSubLevel(world, subLevel, false, forceApplyEnabled, STATUS_SAMPLE_SECONDS)
@@ -209,8 +189,7 @@ public final class CreateAeronauticsFlightPolarService {
 		if (!snapshot.hasWing()) {
 			return List.of("Create Aeronautics flight polar: no wing sample yet"
 					+ " scanned=" + snapshot.scannedSubLevels()
-					+ " wingSubLevels=" + snapshot.wingSubLevels()
-					+ " physicsTicks=" + physicsTicks);
+					+ " wingSubLevels=" + snapshot.wingSubLevels());
 		}
 		List<String> lines = new ArrayList<>();
 		lines.add("Create Aeronautics flight polar subLevel=" + snapshot.subLevelName()

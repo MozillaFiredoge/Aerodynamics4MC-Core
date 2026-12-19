@@ -1,5 +1,6 @@
 package com.aerodynamics4mc.client;
 
+import com.aerodynamics4mc.runtime.MovingAir;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -65,7 +66,10 @@ public final class WindPennantRenderer {
         if (motion.lastTick() != tick) {
             int fences = 1;
             while (fences < 3 && world.getBlockState(pos.below(fences + 1)).is(BlockTags.FENCES)) fences++;
-            Vec3 wind = environment.decorationWindAt(world, Vec3.atBottomCenterOf(pos).add(0, 1.25, 0));
+            Vec3 point = Vec3.atBottomCenterOf(pos).add(0, 1.25, 0);
+            var frame = MovingAir.at(world, point, null);
+            Vec3 wind = environment.decorationWindAt(world, frame == null ? point : frame.worldPoint());
+            if (frame != null) wind = frame.toDeck().apply(frame.apparent(wind));
             motion.advance(tick, wind, 0.77 + 0.93 * fences);
         }
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);

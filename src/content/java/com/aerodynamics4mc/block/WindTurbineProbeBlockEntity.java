@@ -51,7 +51,7 @@ public class WindTurbineProbeBlockEntity extends BlockEntity {
             if (line != null) {
                 lastFanSpeed = line.read(world).velocity().length();
             } else {
-                var jet = FanAirflow.sample(world, samplePos);
+                var jet = FanAirflow.measure(world, samplePos);
                 var draft = ChimneyDraft.sample(world, samplePos);
                 lastFanSpeed = jet.velocity().add(draft.velocity()).length();
                 if (lastFanSpeed == 0) lastFanSpeed = RoomClimate.speedAtOpening(world, samplePos);

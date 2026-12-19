@@ -6,31 +6,26 @@ import com.aerodynamics4mc.ModTemplate;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsCompat;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsCompatBlocks;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsDebugCommands;
-import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsFlightPolarService;
+import com.aerodynamics4mc.compat.createaeronautics.StructureWind;
+import com.aerodynamics4mc.runtime.AeroBlockBehaviors;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsAirfoilDiskStore;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsAirfoilSync;
 import com.aerodynamics4mc.compat.createaeronautics.CreateAeronauticsWindTunnelService;
-import net.minecraft.server.level.ServerLevel;
+import dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-import java.lang.reflect.Method;
-import java.util.function.Consumer;
-
 @Mod(CreateAeronauticsCompat.MOD_ID)
 public final class NeoforgeCreateAeronauticsCompatEntrypoint {
-	private static final String SABLE_PRE_PHYSICS_TICK_EVENT_CLASS =
-			"dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent";
-
 	public NeoforgeCreateAeronauticsCompatEntrypoint(IEventBus modEventBus, ModContainer modContainer) {
 		CreateAeronauticsCompatBlocks.register(modEventBus);
 		if (targetModsLoaded()) {
@@ -39,7 +34,9 @@ public final class NeoforgeCreateAeronauticsCompatEntrypoint {
 			NeoForge.EVENT_BUS.addListener(this::onServerTick);
 			NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
 			NeoForge.EVENT_BUS.addListener(this::onServerStarted);
-			addSablePrePhysicsTickListener();
+			modContainer.registerConfig(ModConfig.Type.SERVER, StructureWind.CONFIG);
+			AeroBlockBehaviors.register(StructureWind.INSTANCE);
+			NeoForge.EVENT_BUS.addListener(this::onSablePrePhysicsTick);
 		}
 	}
 
@@ -70,38 +67,8 @@ public final class NeoforgeCreateAeronauticsCompatEntrypoint {
 		}
 	}
 
-	@SuppressWarnings({"rawtypes", "unchecked"})
-	private void addSablePrePhysicsTickListener() {
-		try {
-			Class<?> eventClass = Class.forName(
-					SABLE_PRE_PHYSICS_TICK_EVENT_CLASS,
-					false,
-					NeoforgeCreateAeronauticsCompatEntrypoint.class.getClassLoader()
-			);
-			if (Event.class.isAssignableFrom(eventClass)) {
-				Consumer<Event> listener = this::onSablePrePhysicsTick;
-				NeoForge.EVENT_BUS.addListener((Class) eventClass, (Consumer) listener);
-			}
-		} catch (ReflectiveOperationException | LinkageError ignored) {
-		}
-	}
-
-	private void onSablePrePhysicsTick(Event event) {
-		try {
-			Method getPhysicsSystem = event.getClass().getMethod("getPhysicsSystem");
-			Method getTimeStep = event.getClass().getMethod("getTimeStep");
-			Object physicsSystem = getPhysicsSystem.invoke(event);
-			if (physicsSystem == null) {
-				return;
-			}
-			Method getLevel = physicsSystem.getClass().getMethod("getLevel");
-			Object level = getLevel.invoke(physicsSystem);
-			Object timeStep = getTimeStep.invoke(event);
-			if (level instanceof ServerLevel serverLevel && timeStep instanceof Number seconds) {
-				CreateAeronauticsFlightPolarService.INSTANCE.physicsTick(serverLevel, seconds.doubleValue());
-			}
-		} catch (ReflectiveOperationException | LinkageError ignored) {
-		}
+	private void onSablePrePhysicsTick(ForgeSablePrePhysicsTickEvent event) {
+		StructureWind.INSTANCE.tick(event.getPhysicsSystem(), event.getTimeStep());
 	}
 
 	private static boolean targetModsLoaded() {

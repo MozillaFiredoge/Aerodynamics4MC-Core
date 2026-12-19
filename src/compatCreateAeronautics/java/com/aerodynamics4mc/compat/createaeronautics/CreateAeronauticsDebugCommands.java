@@ -165,6 +165,11 @@ public final class CreateAeronauticsDebugCommands {
 									)
 							)
 					)
+					.then(Commands.literal("structure_wind")
+							.executes(ctx -> structureWind(ctx.getSource(), null))
+							.then(Commands.argument("enabled", BoolArgumentType.bool())
+									.executes(ctx -> structureWind(ctx.getSource(), BoolArgumentType.getBool(ctx, "enabled"))))
+					)
 					.then(Commands.literal("flight_polar_status")
 							.executes(ctx -> flightPolarStatus(ctx.getSource()))
 					)
@@ -359,13 +364,17 @@ public final class CreateAeronauticsDebugCommands {
 		return 0;
 	}
 
+	private static int structureWind(CommandSourceStack source, Boolean enabled) {
+		if (enabled != null) StructureWind.INSTANCE.setEnabled(enabled);
+		feedback(source, StructureWind.INSTANCE.status(source.getLevel()));
+		return 1;
+	}
+
 	private static int flightPolarStatus(CommandSourceStack source) {
 		ServerLevel level = source.getLevel();
 		BlockPos pos = BlockPos.containing(source.getPosition());
 		Object subLevel = findCommandServerSubLevel(source, level, pos);
-		List<String> lines = subLevel == null
-				? CreateAeronauticsFlightPolarService.INSTANCE.statusLines()
-				: CreateAeronauticsFlightPolarService.INSTANCE.statusLines(level, subLevel);
+		List<String> lines = CreateAeronauticsFlightPolarService.INSTANCE.statusLines(level, subLevel);
 		for (String line : lines) {
 			feedback(source, line);
 		}

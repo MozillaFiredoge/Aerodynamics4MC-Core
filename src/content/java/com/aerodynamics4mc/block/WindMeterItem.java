@@ -7,6 +7,7 @@ import com.aerodynamics4mc.api.minecraft.AeroMinecraftVectors;
 import com.aerodynamics4mc.api.minecraft.AeroMinecraftWindApi;
 import com.aerodynamics4mc.runtime.AeroServerRuntime;
 import com.aerodynamics4mc.runtime.FanAirflow;
+import com.aerodynamics4mc.runtime.MovingAir;
 import com.aerodynamics4mc.vehicle.AirResponse;
 import com.aerodynamics4mc.vehicle.FlightAir;
 import net.minecraft.ChatFormatting;
@@ -90,6 +91,11 @@ public final class WindMeterItem extends Item {
 			return;
 		}
 		if (player.getMainHandItem() != stack || (level.getGameTime() + player.getId()) % 20 != 0) return;
+		var frame = MovingAir.at(level, player.getEyePosition(), player);
+		if (frame != null) {
+			showAboard(player, frame.read(level));
+			return;
+		}
 		var head = BlockPos.containing(player.getEyePosition());
 		var room = RoomClimate.recent(level, head);
 		if (room != null) {
@@ -125,6 +131,11 @@ public final class WindMeterItem extends Item {
 				&& world.getBlockEntity(clicked) instanceof WindVaneBlockEntity vane) {
 			vane.sampleNow(world, state);
 			WindVaneBlock.showWatch(player, vane.watch());
+			if (vane.aboard() != null) {
+				showAboard(player, vane.aboard());
+				cooldown(player, context.getHand());
+				return InteractionResult.SUCCESS;
+			}
 		}
 		if (block instanceof RoomGaugeBlock) {
 			if (context.getLevel() instanceof ServerLevel world) {
@@ -190,17 +201,22 @@ public final class WindMeterItem extends Item {
 		}
 
 		cooldown(user, hand);
+		var frame = MovingAir.at(serverLevel, samplePos, serverPlayer);
+		if (frame != null) {
+			showAboard(serverPlayer, frame.read(serverLevel));
+			return InteractionResult.SUCCESS;
+		}
 		serverLevel.sendParticles(ParticleTypes.END_ROD, samplePos.x, samplePos.y, samplePos.z, 1, 0, 0, 0, 0);
 		var line = WindLine.at(serverLevel, BlockPos.containing(samplePos));
 		if (line != null) {
 			readLine(serverLevel, serverPlayer, line);
 			return InteractionResult.SUCCESS;
 		}
-		FanAirflow.Reading fan = FanAirflow.sample(serverLevel, BlockPos.containing(samplePos));
+		var fan = FanAirflow.measure(serverLevel, BlockPos.containing(samplePos));
 		GameplayWindSample weather = AeroMinecraftWindApi.sampleGameplay(serverPlayer, samplePos, SamplePolicy.SERVER_COARSE_ONLY);
 		var column = AeroServerRuntime.surfaceWeatherAt(serverLevel,BlockPos.containing(samplePos));
 		var draft = ChimneyDraft.sample(serverLevel,BlockPos.containing(samplePos));
-		if (draft.height() == 0 && fan.nearestFanDistance() == 0) {
+		if (draft.height() == 0 && !fan.hasFan()) {
 			var room = RoomClimate.measure(serverLevel, BlockPos.containing(samplePos));
 			if (room != null) {
 				showRoom(user, room, true);
@@ -210,19 +226,21 @@ public final class WindMeterItem extends Item {
 		if (draft.height() > 0) {
 			var reading = Component.translatable("message.aerodynamics4mc.wind_meter.draft",
 					draft.height(), format(draft.riseK()), velocityReading(draft.velocity()));
-			if (fan.speed() > 0) {
+			if (fan.velocity().lengthSqr() > 0) {
 				reading.append(Component.translatable("message.aerodynamics4mc.wind_meter.combined",
 						velocityReading(draft.velocity().add(fan.velocity()))));
 			}
 			user.displayClientMessage(reading.withStyle(ChatFormatting.GOLD), true);
 			var goal = serverLevel.getServer().getAdvancements().get(DRAFT_ADVANCEMENT);
 			if (goal != null) serverPlayer.getAdvancements().award(goal,"measured");
-		} else if (column != null && fan.nearestFanDistance() == 0) {
+		} else if (column != null && !fan.hasFan()) {
 			user.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.natural",
 					velocityReading(new Vec3(column.east(),0,column.south())),
 					signed(column.groundK()-column.airK()), format(column.rainMmHour())).withStyle(ChatFormatting.AQUA), true);
 		} else {
-			user.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.reading",
+			String reading = fan.blowing() && fan.sucking() ? "mixed" : fan.sucking() ? "sucking"
+					: fan.blowing() ? "blowing" : "reading";
+			user.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter." + reading,
 					velocityReading(fan.velocity()), weather.hasFlow() ? velocityReading(AeroMinecraftVectors.effectiveVelocity(weather))
 							: Component.translatable("message.aerodynamics4mc.wind_meter.unavailable")).withStyle(ChatFormatting.AQUA), true);
 		}
@@ -238,7 +256,7 @@ public final class WindMeterItem extends Item {
 					signed(column.pressurePa()),format(column.cloudMm()),format(column.rainMmHour()),format(column.soilMm()))
 					.withStyle(ChatFormatting.AQUA),false);
 		}
-		if (fan.nearestFanDistance() >= 4 && fan.speed() >= 2.5) {
+		if (fan.nativeFan().nearestFanDistance() >= 4 && fan.nativeFan().speed() >= 2.5) {
 			var advancement = serverLevel.getServer().getAdvancements().get(TUNNEL_ADVANCEMENT);
 			if (advancement != null) {
 				serverPlayer.getAdvancements().award(advancement, "measured");
@@ -413,6 +431,11 @@ public final class WindMeterItem extends Item {
 			var goal = level.getServer().getAdvancements().get(MAIL_ADVANCEMENT);
 			if (goal != null) player.getAdvancements().award(goal, "measured");
 		}
+	}
+
+	static void showAboard(Player player, MovingAir.Reading reading) {
+		player.displayClientMessage(Component.translatable("message.aerodynamics4mc.wind_meter.aboard",
+				velocityReading(reading.apparent()), velocityReading(reading.ground())).withStyle(ChatFormatting.AQUA), true);
 	}
 
 	private static Component velocityReading(Vec3 velocity) {
