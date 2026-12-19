@@ -39,6 +39,7 @@ public final class ThermalWeatherRuntimeTest {
         try {
             world.setDayTime(6000);
             runtime.selectWeather(world,WorldWeather.Mode.OBSERVE);
+            checkSavedMode(world,WorldWeather.Mode.OBSERVE);
             for (int x=-4; x<4; x++) for (int z=-4; z<4; z++) {
                 world.getChunk(x,z);
                 check(world.getChunkSource().getChunkNow(x,z)!=null,"Test chunk unavailable "+x+" "+z);
@@ -66,7 +67,7 @@ public final class ThermalWeatherRuntimeTest {
             check(state.latest()!=null && grid.snapshot().thermal()==null,"Observation must stay separate");
             check(state.latest().at(BlockPos.ZERO).terrain().observedColumns()==256,"Wrong sample provenance");
             runtime.selectWeather(world,WorldWeather.Mode.NATURAL);
-            check(new WorldWeather(world).mode()==WorldWeather.Mode.NATURAL,"Mode persistence");
+            checkSavedMode(world,WorldWeather.Mode.NATURAL);
             var old = state.latest();
             double peak = 0, peakRain = 0;
             long start = System.nanoTime();
@@ -126,6 +127,7 @@ public final class ThermalWeatherRuntimeTest {
             else verifyShelter(world);
             var last = state.latest();
             runtime.selectWeather(world,WorldWeather.Mode.CLASSIC);
+            checkSavedMode(world,WorldWeather.Mode.CLASSIC);
             runtime.selectWeather(world,WorldWeather.Mode.NATURAL);
             runtime.tickCounter=1;
             apply.invoke(runtime,capture.invoke(runtime,server));
@@ -180,6 +182,17 @@ public final class ThermalWeatherRuntimeTest {
             world.setDayTime(day);
             runtime.tickCounter=ticks;
             runtime.selectWeather(world,originalMode);
+        }
+    }
+
+    private static void checkSavedMode(ServerLevel world, WorldWeather.Mode expected) {
+        var reopened = new WorldWeather(world);
+        try {
+            check(reopened.mode()==expected,"Lost saved weather mode " + expected);
+            check((reopened.capture().engine()!=null)==(expected!=WorldWeather.Mode.CLASSIC),
+                    "Wrong thermal engine state for " + expected);
+        } finally {
+            reopened.close();
         }
     }
 

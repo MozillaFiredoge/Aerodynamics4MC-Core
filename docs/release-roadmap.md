@@ -2,7 +2,9 @@
 
 This document is the release-facing roadmap for Aerodynamics4MC. It defines what the mod is, what the public API should promise, and how future work should be prioritized.
 
-The current release candidate is **1.0.0**. See [player notes](releases/1.0.0.md) and [release checks](release-1.0-qa.md). Older milestone sections below record the original plan.
+**1.1.0 is in development.** Natural weather now starts automatically in every dimension without a saved mode. Explicit choices survive upgrades. See the [weather guide](thermal-weather.md) for mode selection and storage.
+
+The sections below describe 1.0.0 and earlier milestones. See the [1.0.0 player notes](releases/1.0.0.md) and [release checks](release-1.0-qa.md).
 
 ## v1.0.0 — Survival wind and weather
 

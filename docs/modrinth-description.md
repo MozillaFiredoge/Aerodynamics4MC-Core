@@ -34,7 +34,7 @@ Tap **W** to raise the sail, let go and steer with **A/D**. If the wind is again
 
 In [Rain on the Bay](https://raw.githubusercontent.com/MozillaFiredoge/Aerodynamics4MC-Core/main/examples/windward-cove/Windward-Cove-Rain-on-the-Bay.zip), a wind vane and a comparator can ring a bell while the rain is still offshore. Stay on the pier for the first drops, then step under the copper eaves and listen.
 
-To get terrain-driven wind and rain in your own world, have an operator run `/aero weather natural`. Land and water heat and cool at different rates. The simulation uses your existing landscape. Worlds without a saved weather setting start in `classic`. Switch back with `/aero weather classic`.
+Land and water heat and cool at different rates, creating local winds and showers over your existing landscape. In 1.1, natural weather is the default for new and existing dimensions without a saved setting. The game keeps any mode you selected. Operators can choose `/aero weather classic` or `/aero weather natural` at any time. On 1.0.0, classic weather is the default.
 
 ## Three more things to try
 

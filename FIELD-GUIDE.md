@@ -20,7 +20,7 @@ For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4m
 
 Core alone provides weather and the wind API for other mods. The separate Create Aeronautics compatibility JAR is for NeoForge 1.21.1 packs running Sable, Simulated and Aeronautics. Leave the compatibility, sources and Javadoc JARs out of a standard installation.
 
-**Upgrading to 1.0.0** — Back up the full world first, including its `aerodynamics4mc/weather/` directory. Replace older Core and Content JARs together on both sides. A world without a saved weather mode starts in `classic`. An operator can select `/aero weather natural` in an existing world. The [sample voyages](examples/round-trip/README.md) already have it enabled.
+**Upgrading to 1.1** — Back up the full world first, including its `aerodynamics4mc/weather/` directory. Replace older Core and Content JARs together on both sides. New and existing dimensions without a saved weather mode start in `natural`. To keep classic weather after upgrading, an operator can run `/aero weather classic` in the relevant dimension before or after the upgrade. All saved choices carry over.
 
 ## Test the wind with a feather
 
@@ -219,7 +219,7 @@ Natural weather works in an existing world. No custom generator, new seed or pre
 
 The experimental two-layer model runs on the server CPU. Daytime heating and nighttime cooling balance over a clear day at the reference temperature. A coast can develop an onshore breeze by day and an offshore breeze at night. Nearby players share weather. Up to four separated areas per dimension can run at once. Departing areas retain surveyed terrain, heat, wind and moisture. Returning after a long trip weakens old gusts and allows a short catch-up. Unattended regions have no continuous simulation. See [weather storage, limitations and reproducible tests](docs/thermal-weather.md).
 
-Other saves default to `classic`. With admin permission, use `/aero weather observe` to run the model alongside ordinary weather, then `/aero weather` to compare readings. Use `/aero weather natural` to drive local weather, sailing and instruments or `/aero weather classic` to pause the simulation. The selection takes effect on the next refresh. Back up the world's `aerodynamics4mc/weather/` directory with the rest of your save. Each dimension has a mode file, a versioned atmosphere snapshot, a rotating backup and sparse regional history. History grows as you explore. The model leaves the vanilla global weather cycle alone.
+Version 1.0.0 defaults to `classic` and 1.1 defaults to `natural`. With admin permission, use `/aero weather` to check the current mode. Use `/aero weather observe` to compare both models while classic weather drives gameplay, `/aero weather natural` to let the simulation drive local weather, sailing and instruments, or `/aero weather classic` to pause it. The selection takes effect on the next refresh. Back up the world's `aerodynamics4mc/weather/` directory with the rest of your save. Each dimension stores explicit mode choices, a versioned atmosphere snapshot, a rotating backup and sparse regional history. History grows as you explore. The model leaves the vanilla global weather cycle alone.
 
 ## Wind sampling API for mod developers
 

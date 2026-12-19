@@ -18,7 +18,7 @@ Install **Core and Content** from the same release for the same loader and Minec
 
 **Upgrading?** Back up the entire save, including `aerodynamics4mc/weather/`. Replace the old Core and Content JARs together. Use a fresh copy of a 1.21.1 sample world when opening it in 1.21.11.
 
-**Playing in your own world?** Drop a feather with **Q**, then pick it up to unlock the wind vane recipe. For winds and showers driven by the terrain, an operator can run `/aero weather natural`. Worlds without a saved setting start in `classic`.
+**Playing in your own world?** Drop a feather with **Q**, then pick it up to unlock the wind vane recipe. In 1.1, terrain-driven wind and rain are on by default in every dimension without a saved weather setting. Existing choices carry over. On 1.0.0, an operator can enable this mode with `/aero weather natural`.
 
 ## Your first crossing
 
@@ -57,7 +57,7 @@ What changes when you cut a window in a wall? Select two corners with `/aero_lab
 
 In natural mode, land and water heat and cool at different rates. The server uses that difference to simulate regional winds, moisture and rain. It samples loaded terrain, remembers previous measurements and estimates unseen areas from the world generator. You can keep your existing seed, terrain and builds.
 
-- `/aero weather observe` runs the simulation alongside classic weather for comparison. `/aero weather natural` switches it on for gameplay. `/aero weather classic` switches back.
+- Operators can check the current mode with `/aero weather`. Use `/aero weather classic` for classic weather, `/aero weather observe` to compare both models during classic gameplay, or `/aero weather natural` to restore natural weather.
 - The [meteorological map](FIELD-GUIDE.md#your-first-sail) compares both directions using **current** wind. Dashes flag weak stretches. Check again before the return journey.
 - A [windcatcher](FIELD-GUIDE.md#send-a-letter-on-the-sea-breeze) can carry mail on a breeze. On a calm day a [campfire chimney](FIELD-GUIDE.md#lift-cargo-with-a-campfire) can still lift cargo.
 

@@ -22,7 +22,9 @@ public final class WorldgenWeatherRuntimeTest {
         var outer = new BackgroundMetGrid(256,20,256);
         var local = new MesoscaleGrid(64,16,40,8,3.2f,100);
         try {
-            weather.select(WorldWeather.Mode.NATURAL);
+            // No mode command or file. A fresh world must publish natural weather on its own.
+            check(weather.mode()==WorldWeather.Mode.NATURAL,"Fresh world did not default to natural weather");
+            check(weather.capture().engine()!=null,"Default weather did not start the thermal engine");
             check(source.getChunkNow(home.getX()>>4,home.getZ()>>4)==null,"Unexpected loaded terrain");
             var samples = new ArrayList<ThermalDomain.Frame>();
             long start = System.nanoTime();
@@ -36,6 +38,7 @@ public final class WorldgenWeatherRuntimeTest {
                 if (i%2==0) samples.add(sample);
             }
             var frame = weather.latest();
+            check(frame!=null && local.snapshot().thermal()==frame,"Default weather did not reach gameplay");
             double low = Double.POSITIVE_INFINITY, high = Double.NEGATIVE_INFINITY, peak = 0;
             int water = 0;
             for (var column : frame.columns()) {

@@ -23,7 +23,7 @@ final class WorldWeather {
     private final Path path, checkpoint;
     private final String dimension;
     private final long seed;
-    private Mode mode = Mode.CLASSIC;
+    private Mode mode;
     static final int MAX_WINDOWS = 4;
     private final List<SurfaceSurvey> surveys = new ArrayList<>();
     private List<BlockPos> remote = List.of(), requested = List.of(), surveyCenters = List.of();
@@ -35,13 +35,15 @@ final class WorldWeather {
         checkpoint = path.resolveSibling("atmosphere_" + AeroCommands.storageSafeWorldId(world.dimension()) + ".bin");
         dimension = world.dimension().identifier().toString();
         seed = world.getSeed();
+        Mode initialMode = Mode.NATURAL;
         if (Files.isRegularFile(path)) {
             try {
-                activate(Mode.valueOf(Files.readString(path).strip().toUpperCase(Locale.ROOT)));
+                initialMode = Mode.valueOf(Files.readString(path).strip().toUpperCase(Locale.ROOT));
             } catch (IOException | IllegalArgumentException ignored) {
                 // A malformed optional setting must not keep an existing save from loading.
             }
         }
+        activate(initialMode);
     }
 
     Mode mode() { return mode; }
