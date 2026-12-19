@@ -41,6 +41,7 @@ def verify_mod(jar, mod_id, version, target):
     if loader == "fabric":
         meta = json.loads(jar.read("fabric.mod.json"))
         actual = meta["id"], meta["version"]
+        icon = meta["icon"]
         deps = meta["depends"]
         require("fabric-api" in deps, "Missing Fabric API dependency")
         core_version = f">={version}"
@@ -48,10 +49,14 @@ def verify_mod(jar, mod_id, version, target):
         meta = tomllib.loads(jar.read("META-INF/neoforge.mods.toml").decode())
         mod, = meta["mods"]
         actual = mod["modId"], mod["version"]
+        icon = mod["logoFile"]
         deps = {dep["modId"]: dep["versionRange"] for dep in meta["dependencies"][mod_id]
                 if dep["type"] == "required"}
         core_version = f"[{version},)"
     require(actual == (mod_id, version), f"Unexpected mod metadata {actual}")
+    require(icon == "assets/icon.png", f"Wrong icon path for {mod_id}")
+    require(jar.read(icon) == (ROOT / "src/main/resources" / icon).read_bytes(),
+            f"Stale mod icon in {mod_id} for {target}")
     require(deps["minecraft"] == minecraft, f"Wrong Minecraft dependency for {target}")
     if mod_id.endswith("_content"):
         require(deps["aerodynamics4mc"] == core_version, "Wrong Core dependency")
