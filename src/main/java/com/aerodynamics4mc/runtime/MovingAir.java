@@ -46,8 +46,12 @@ public final class MovingAir {
         return provider == null ? null : provider.locate(world, point, rider);
     }
 
-    /** Both velocities use world axes and m/s. Only the rendered direction uses deck axes. */
-    public record Frame(UUID body, Vec3 worldPoint, Vec3 pointVelocity, UnaryOperator<Vec3> toDeck) {
+    /** World axes, m/s. Point velocity includes rotation; ground track uses the body's translation. */
+    public record Frame(UUID body, Vec3 worldPoint, Vec3 pointVelocity, UnaryOperator<Vec3> toDeck, Vec3 linearVelocity) {
+        public Frame(UUID body, Vec3 worldPoint, Vec3 pointVelocity, UnaryOperator<Vec3> toDeck) {
+            this(body, worldPoint, pointVelocity, toDeck, pointVelocity);
+        }
+
         public Vec3 apparent(Vec3 air) {
             return new Vec3(air.x - pointVelocity.x, 0, air.z - pointVelocity.z);
         }

@@ -44,10 +44,11 @@ public final class ContentRecipesRuntimeTest {
         var glass = new ItemStack(Items.GLASS);
         craft(level, player, "room_gauge", glass, List.of(copper, glass, copper, copper, dust, copper, empty, empty, empty));
         var probe = craft(level, player, "wind_turbine_probe", torch, List.of(empty, torch, empty, copper, copper, copper, empty, empty, empty));
-        craft(level, player, "wind_vane", feather, List.of(feather, nugget, nugget, empty, stick, empty, empty, empty, empty));
+        var vane = craft(level, player, "wind_vane", feather, List.of(feather, nugget, nugget, empty, stick, empty, empty, empty, empty));
+        craft(level, player, "wind_dial", vane, List.of(copper, glass, copper, dust, vane, dust, copper, copper, copper));
         launchSailboat(level, player, boat);
         WindTunnelRuntimeTest.run(level, player, fan, ducts, probe, meter);
-        System.out.println("CONTENT_RECIPES_PASS: nine crafting outputs, recipe-book unlocks and survival boat placement");
+        System.out.println("CONTENT_RECIPES_PASS: ten crafting outputs, recipe-book unlocks and survival boat placement");
     }
 
     private static ItemStack craft(ServerLevel level, ServerPlayer player, String name,

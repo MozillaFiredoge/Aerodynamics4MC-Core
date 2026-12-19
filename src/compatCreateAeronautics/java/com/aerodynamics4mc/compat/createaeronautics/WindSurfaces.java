@@ -18,6 +18,9 @@ import java.util.List;
 final class WindSurfaces {
 	private static final Direction.Axis[] AXES = {Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z};
 	private static final int STRIPS = 4;
+	// A bearing taking the top row off a small airship must not make the four
+	// silhouette samples miss all of its fixed side sails. Resolve each deck vertically.
+	private static final int AIRSHIP_LAYERS = 16;
 	private static final int MAX_DEPTH = 48;
 	private static final double HULL = 0.18;
 
@@ -26,7 +29,7 @@ final class WindSurfaces {
 
 	private WindSurfaces() {}
 
-	static List<Face> build(ServerLevel world, ServerSubLevelContainer plots, BoundingBox3ic box) {
+	static List<Face> build(ServerLevel world, ServerSubLevelContainer plots, BoundingBox3ic box, boolean floating) {
 		int[] min = {box.minX(), box.minY(), box.minZ()};
 		int[] size = {box.maxX()-min[0]+1, box.maxY()-min[1]+1, box.maxZ()-min[2]+1};
 		if (size[0] <= 0 || size[1] <= 0 || size[2] <= 0) return List.of();
@@ -34,7 +37,8 @@ final class WindSurfaces {
 		int[] xyz = new int[3];
 		for (int axis = 0; axis < 3; axis++) {
 			int u = (axis+1)%3, v = (axis+2)%3;
-			int columns = Math.min(STRIPS, size[u]), rows = Math.min(STRIPS, size[v]);
+			int columns = Math.min(floating && u == 1 ? AIRSHIP_LAYERS : STRIPS, size[u]);
+			int rows = Math.min(floating && v == 1 ? AIRSHIP_LAYERS : STRIPS, size[v]);
 			for (int i = 0; i < columns; i++) {
 				int left = i*size[u]/columns, right = (i+1)*size[u]/columns;
 				xyz[u] = min[u] + (left+right)/2;

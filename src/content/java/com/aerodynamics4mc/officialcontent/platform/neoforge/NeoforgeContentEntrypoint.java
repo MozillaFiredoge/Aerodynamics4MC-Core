@@ -13,6 +13,11 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @Mod(AeroContentConstants.CONTENT_MOD_ID)
 public final class NeoforgeContentEntrypoint {
 	public NeoforgeContentEntrypoint(IEventBus bus) {
+		//? <1.21.11 {
+		/*if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+			com.aerodynamics4mc.windworks.Windworks.register(bus);
+		}
+		*///?}
 		bus.addListener((RegisterPayloadHandlersEvent event) -> {
 			var registrar = event.registrar("1");
 			registrar.playToServer(SailControl.TYPE, SailControl.CODEC,

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CGC", "RVR", "CCC"],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:glass" },
+    "V": { "item": "aerodynamics4mc:wind_vane" },
+    "R": { "item": "minecraft:redstone" }
+  },
+  "result": { "id": "aerodynamics4mc:wind_dial", "count": 1 }
+}

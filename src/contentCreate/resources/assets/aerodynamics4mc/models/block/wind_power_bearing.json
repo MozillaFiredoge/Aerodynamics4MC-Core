@@ -1,0 +1,7 @@
+{
+  "parent": "create:block/bearing/block",
+  "textures": {
+    "back": "create:block/gearbox",
+    "side": "aerodynamics4mc:block/wind_power_bearing_side"
+  }
+}

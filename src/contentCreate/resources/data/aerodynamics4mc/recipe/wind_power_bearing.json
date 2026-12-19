@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "create" }],
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    { "item": "create:windmill_bearing" },
+    { "item": "aerodynamics4mc:wind_vane" },
+    { "item": "minecraft:copper_ingot" }
+  ],
+  "result": { "id": "aerodynamics4mc:wind_power_bearing", "count": 1 }
+}

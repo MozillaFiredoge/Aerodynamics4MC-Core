@@ -5,15 +5,22 @@ import net.minecraft.world.phys.Vec3;
 /** A hanging strip with a fixed hoist and inextensible links. All state advances at game tick rate. */
 final class PennantMotion {
     static final int LINKS = 16;
+    final boolean windsock;
     private final Vec3[] carried = new Vec3[LINKS];
     private Vec3[] previous = new Vec3[LINKS + 1];
     private Vec3[] current = new Vec3[LINKS + 1];
     private double phase;
     private double headingX = 1;
     private double headingZ;
+    private double inflation;
     private long lastTick = Long.MIN_VALUE;
 
     PennantMotion(long seed) {
+        this(seed, false);
+    }
+
+    PennantMotion(long seed, boolean windsock) {
+        this.windsock = windsock;
         phase = (seed & 1023) * (Math.PI / 512);
     }
 
@@ -37,6 +44,10 @@ final class PennantMotion {
         previous = current;
         current = swap;
         double speed = wind.horizontalDistance();
+        if (windsock) {
+            sock(wind, length, speed, reset);
+            return;
+        }
         if (speed > 0.08) {
             headingX = wind.x / speed;
             headingZ = wind.z / speed;
@@ -61,6 +72,30 @@ final class PennantMotion {
             Vec3 tangent = new Vec3(dx * pull - dz * load * ripple, -0.91 + lift,
                     dz * pull + dx * load * ripple).normalize();
             current[i + 1] = current[i].add(tangent.scale(length / LINKS));
+        }
+    }
+
+    // The hoop turns on a swivel. A flexible, tapered tube hangs below it as the wind dies away.
+    private void sock(Vec3 wind, double length, double speed, boolean reset) {
+        if (speed > 0.06) {
+            double yaw = Math.atan2(headingZ, headingX);
+            double delta = Math.atan2(headingX * wind.z - headingZ * wind.x, headingX * wind.x + headingZ * wind.z);
+            yaw += reset ? delta : Math.clamp(delta * 0.32, -0.30, 0.30);
+            headingX = Math.cos(yaw);
+            headingZ = Math.sin(yaw);
+        }
+        double load = Math.min(10, speed);
+        inflation = reset ? load : inflation + (load - inflation) * 0.22;
+        phase += 0.10 + 0.06 * inflation;
+        current[0] = new Vec3(0.5 + 0.62 * headingX, 1.40, 0.5 + 0.62 * headingZ);
+        for (int i = 0; i < LINKS; i++) {
+            double u = (i + 0.5) / LINKS;
+            double wave = phase - 7 * u;
+            double pull = 0.06 + 0.75 * Math.exp(-12 * u) + 1.65 * inflation;
+            double ripple = 0.075 * u * inflation;
+            Vec3 tangent = new Vec3(headingX * pull - headingZ * ripple * Math.sin(wave),
+                    -0.55 - u + ripple * Math.cos(wave), headingZ * pull + headingX * ripple * Math.sin(wave));
+            current[i + 1] = current[i].add(tangent.normalize().scale(length / LINKS));
         }
     }
 

@@ -46,6 +46,7 @@ public final class WindPresenceClientContractTest {
         passingFront();
         sceneryPassage();
         pennant();
+        windsock();
         smoke();
         var cue = new ClientWindEnvironment.GustCue();
         check(!cue.advance(wind(2), true), "no gust on join");
@@ -63,7 +64,7 @@ public final class WindPresenceClientContractTest {
         check(mix(1, false, 1, 0, 0).leaves() > 0, "canopy rustle");
         check(mix(1, false, 0, 1, 0).ground() > 0, "sand layer");
         check(mix(1, false, 0, 0, 1).breeze() > open.breeze(), "exposed pier");
-        System.out.println("WIND_PRESENCE_PASS: interpolation, API isolation, freshness, gust onset, shelter, terrain, pennant and smoke");
+        System.out.println("WIND_PRESENCE_PASS: interpolation, API isolation, freshness, gust onset, shelter, terrain, pennant, windsock and smoke");
     }
 
     private static void pennant() {
@@ -95,6 +96,33 @@ public final class WindPresenceClientContractTest {
         flag.advance(200, Vec3.ZERO, length);
         check(flag.point(PennantMotion.LINKS, 0).equals(flag.point(PennantMotion.LINKS, 1)),
                 "no interpolation through an unloaded interval");
+    }
+
+    private static void windsock() {
+        var sock = new PennantMotion(49, true);
+        long tick = 0;
+        double lastDrop = 4;
+        for (double wind : new double[]{0, 0.5, 1.5, 5, 12}) {
+            for (int i = 0; i < 50; i++) {
+                sock.advance(tick++, new Vec3(0, 0, -wind), 3.3);
+            }
+            Vec3 mouth = sock.point(0, 1);
+            Vec3 tip = sock.point(PennantMotion.LINKS, 1);
+            double drop = mouth.y - tip.y;
+            check(drop < lastDrop, "stronger winds straighten the sock");
+            if (wind == 0) check(drop > 3, "calm sock hangs down");
+            else check(mouth.z < 0 && tip.z < mouth.z, "opening turns and tail points downwind");
+            lastDrop = drop;
+        }
+        Vec3 last = sock.point(0, 1);
+        for (int i = 0; i < 32; i++) {
+            sock.advance(tick++, new Vec3(0, 0, 5), 3.3);
+            Vec3 mouth = sock.point(0, 1);
+            check(mouth.distanceTo(last) < 0.20, "swivel turns smoothly");
+            check(last.equals(sock.point(0, 0)), "interpolates from previous pose");
+            last = mouth;
+        }
+        check(last.z > 1 && sock.point(PennantMotion.LINKS, 1).z > 4, "wind reversal");
     }
 
     private static void smoke() {

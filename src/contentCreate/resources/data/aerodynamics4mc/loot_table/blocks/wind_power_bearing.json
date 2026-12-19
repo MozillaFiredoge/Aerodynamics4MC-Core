@@ -1,0 +1,9 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "create" }],
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{ "type": "minecraft:item", "name": "aerodynamics4mc:wind_power_bearing" }],
+    "conditions": [{ "condition": "minecraft:survives_explosion" }]
+  }]
+}

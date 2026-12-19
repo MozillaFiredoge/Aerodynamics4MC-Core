@@ -40,6 +40,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 public final class WindMeterItem extends Item {
@@ -52,6 +54,8 @@ public final class WindMeterItem extends Item {
 	private static final String ROOM = "message.aerodynamics4mc.room_gauge.";
 	private static final String CATCHER = "message.aerodynamics4mc.wind_catcher.";
 	private static final double CALM_HORIZONTAL_SPEED_MPS = 0.05;
+	// Keep the automatic once-a-second report from immediately covering a manual course reading.
+	private final Map<Player, Integer> courseUntil = new WeakHashMap<>();
 	private static final String[] DIRECTION_KEYS = {
 			"north",
 			"north_east",
@@ -91,6 +95,7 @@ public final class WindMeterItem extends Item {
 			return;
 		}
 		if (player.getMainHandItem() != stack || (level.getGameTime() + player.getId()) % 20 != 0) return;
+		if (player.tickCount < courseUntil.getOrDefault(player, 0)) return;
 		var frame = MovingAir.at(level, player.getEyePosition(), player);
 		if (frame != null) {
 			showAboard(player, frame.read(level));
@@ -127,6 +132,15 @@ public final class WindMeterItem extends Item {
 		BlockPos clicked = context.getClickedPos();
 		var state = context.getLevel().getBlockState(clicked);
 		var block = state.getBlock();
+		if (block instanceof WindDialBlock && !player.isShiftKeyDown() && context.getLevel() instanceof ServerLevel world) {
+			var course = WindDialBlock.course(world, clicked, state);
+			if (course != null) {
+				player.displayClientMessage(course, true);
+				courseUntil.put(player, player.tickCount + 40);
+				cooldown(player, context.getHand());
+				return InteractionResult.SUCCESS;
+			}
+		}
 		if (block instanceof WindVaneBlock && context.getLevel() instanceof ServerLevel world
 				&& world.getBlockEntity(clicked) instanceof WindVaneBlockEntity vane) {
 			vane.sampleNow(world, state);

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "aerodynamics4mc:block/wind_dial" },
+    "facing=east":  { "model": "aerodynamics4mc:block/wind_dial", "y": 90 },
+    "facing=south": { "model": "aerodynamics4mc:block/wind_dial", "y": 180 },
+    "facing=west":  { "model": "aerodynamics4mc:block/wind_dial", "y": 270 }
+  }
+}

@@ -4,6 +4,7 @@ package com.aerodynamics4mc.officialcontent.platform.neoforge;
 
 import com.aerodynamics4mc.block.ModBlocks;
 import com.aerodynamics4mc.officialcontent.client.FanRenderer;
+import com.aerodynamics4mc.officialcontent.client.WindDialRenderer;
 import com.aerodynamics4mc.officialcontent.AeroContentConstants;
 import com.aerodynamics4mc.officialcontent.client.AeroContentClient;
 import com.aerodynamics4mc.officialcontent.client.WindDriftParticle;
@@ -64,8 +65,14 @@ public final class NeoforgeContentClientEventSubscriber {
 
 	@SubscribeEvent
 	public static void registerEntityRenderers(final EntityRenderersEvent.RegisterRenderers event) {
+		//? <1.21.11 {
+		/*if (net.neoforged.fml.ModList.get().isLoaded("create")) {
+			com.aerodynamics4mc.windworks.client.WindworksClient.register(event);
+		}
+		*///?}
 		event.registerEntityRenderer(ModEntities.sailboat(), SailboatRenderer::new);
 		event.registerBlockEntityRenderer(ModBlocks.FAN_BLOCK_ENTITY.get(), FanRenderer::new);
+		event.registerBlockEntityRenderer(ModBlocks.WIND_DIAL_BLOCK_ENTITY.get(), WindDialRenderer::new);
 	}
 
 	private static void registerClientEvents() {

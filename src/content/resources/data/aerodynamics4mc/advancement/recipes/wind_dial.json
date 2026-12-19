@@ -1,0 +1,15 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_wind_vane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "aerodynamics4mc:wind_vane" }] }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "aerodynamics4mc:wind_dial" }
+    }
+  },
+  "requirements": [["has_wind_vane", "has_the_recipe"]],
+  "rewards": { "recipes": ["aerodynamics4mc:wind_dial"] }
+}

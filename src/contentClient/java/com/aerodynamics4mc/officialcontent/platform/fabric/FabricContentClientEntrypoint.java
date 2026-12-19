@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import com.aerodynamics4mc.officialcontent.client.SailboatRenderer;
 import com.aerodynamics4mc.block.ModBlocks;
 import com.aerodynamics4mc.officialcontent.client.FanRenderer;
+import com.aerodynamics4mc.officialcontent.client.WindDialRenderer;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 
 public final class FabricContentClientEntrypoint implements ClientModInitializer {
@@ -41,6 +42,7 @@ public final class FabricContentClientEntrypoint implements ClientModInitializer
 		ParticleFactoryRegistry.getInstance().register(ModParticles.GRASS_MOTE, WindDriftParticle.Provider::new);
 		EntityRendererRegistry.register(ModEntities.sailboat(), SailboatRenderer::new);
 		BlockEntityRendererRegistry.register(ModBlocks.FAN_BLOCK_ENTITY, FanRenderer::new);
+		BlockEntityRendererRegistry.register(ModBlocks.WIND_DIAL_BLOCK_ENTITY, WindDialRenderer::new);
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> AeroContentClient.getInstance().onClientTick(minecraft));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> AeroContentClient.getInstance().clear());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> AeroContentClient.getInstance().clear());

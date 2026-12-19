@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": { "model": "aerodynamics4mc:block/wind_flywheel", "x": 90, "y": 90 },
+    "axis=y": { "model": "aerodynamics4mc:block/wind_flywheel" },
+    "axis=z": { "model": "aerodynamics4mc:block/wind_flywheel", "x": 90, "y": 180 }
+  }
+}

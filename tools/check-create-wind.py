@@ -12,17 +12,32 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("server", type=Path, help="Installed server with eula.txt, libraries and the three external mods")
+parser.add_argument("server", type=Path, help="Installed server with eula.txt, libraries and Create. "
+                    "Sable and Create Aeronautics are optional for --windworks, --reserve and --wake.")
 scenarios = parser.add_mutually_exclusive_group()
-scenarios.add_argument("--voyage", action="store_true", help="Run only the natural-wind Helm voyage and copper delivery")
-scenarios.add_argument("--tug", action="store_true", help="Run only the Tug demo, its valve and shipboard lamps")
+for flag, name, description in [
+    ("--voyage", "Helm", "Run the natural-wind Helm voyage and copper delivery"),
+    ("--tug", "Tug", "Run the Tug demo, its valve and shipboard lamps"),
+    ("--windborne", "Windborne", "Fly the Windborne airship and compare wind directions"),
+    ("--cockpit", "Cockpit", "Test cockpit instruments, crosswind compensation and the auxiliary sail"),
+    ("--cruise", "Cruise", "Deliver cargo by powered airship and compare sailing times with identical throttle"),
+    ("--folding", "Folding", "Open and fold a sail on the airborne test platform"),
+    ("--windworks", "Windworks", "Run the coastal factory and controlled windmill tests with Create and, if installed, Aeronautics"),
+    ("--reserve", "Reserve", "Compare direct and buffered drive, including a server restart with stored energy"),
+    ("--wake", "Wake", "Test the staggered wind farm, wake direction, removal and server restart"),
+]:
+    scenarios.add_argument(flag, dest="scenario", action="store_const", const=name, help=description)
 args = parser.parse_args()
-scenario = "Helm" if args.voyage else "Tug" if args.tug else None
+scenario = args.scenario
+factory = scenario in ("Windworks", "Reserve", "Wake")
 server = args.server.resolve()
 out = root / "build/reports/create-wind"
 out.mkdir(parents=True, exist_ok=True)
-libs = root / "versions/1.21.1-neoforge/build/libs"
-version = tomllib.loads((root / "stonecutter.properties.toml").read_text())["mod"]["version"]
+mod = tomllib.loads((root / "stonecutter.properties.toml").read_text())["mod"]
+version = mod["version"] + mod["channel_tag"]
+release = os.environ.get("MOD_IS_RELEASE", "").lower() == "true"
+libs = root / "build/libs" / version if release else root / "versions/1.21.1-neoforge/build/libs"
+suffix = f"{version}-neoforge+1.21.1" + ("" if release else "-SNAPSHOT")
 
 
 def one(directory, pattern):
@@ -33,10 +48,16 @@ def one(directory, pattern):
 
 
 launch = one(server / "libraries", "net/neoforged/neoforge/21.1.*/unix_args.txt")
-core, content, compat = [one(libs, f"aerodynamics4mc{part}-{version}-neoforge+1.21.1-SNAPSHOT.jar")
-                         for part in ("", "-content", "-compat-create-aeronautics")]
-create, sable, aero = [one(server / "mods", pat) for pat in
-                       ("create-1.21.1-*.jar", "sable-neoforge-1.21.1-*.jar", "create-aeronautics-bundled-1.21.1-*.jar")]
+core, content = [one(libs, f"aerodynamics4mc{part}-{suffix}.jar")
+                 for part in ("", "-content")]
+create = one(server / "mods", "create-1.21.1-*.jar")
+full_mods = ("sable-neoforge-1.21.1-*.jar", "create-aeronautics-bundled-1.21.1-*.jar")
+combinations = (True,) if scenario else (False, True)
+if factory:
+    combinations = (False, True) if all(any((server / "mods").glob(p)) for p in full_mods) else (False,)
+if any(combinations):
+    compat = one(libs, f"aerodynamics4mc-compat-create-aeronautics-{suffix}.jar")
+    sable, aero = [one(server / "mods", pat) for pat in full_mods]
 
 
 def check(log, boats):
@@ -101,6 +122,8 @@ def check(log, boats):
 
 def run(work, boats):
     name = scenario.lower() if scenario else "aeronautics" if boats else "create"
+    if factory:
+        name += "-aeronautics" if boats else "-create"
     print("Running", name, "in", work, flush=True)
     (work / "libraries").symlink_to(server / "libraries", target_is_directory=True)
     shutil.copyfile(server / "eula.txt", work / "eula.txt")
@@ -123,19 +146,31 @@ displayName="A4MC wind test"
 ''')
     cp = [jar for jar in (server / "libraries").rglob("*.jar")
           if not any(tag in jar.name for tag in ("-slim", "-unpacked", "-extra"))]
-    test = "CreateWindRuntimeTest.java"
+    tests = ["CreateWindRuntimeTest.java"]
     if scenario:
-        test = f"{scenario}RuntimeTest.java"
-        with zipfile.ZipFile(sable) as jar:
-            companion, = [n for n in jar.namelist() if "/sable-companion-common-" in n and n.endswith(".jar")]
-            (work / "companion.jar").write_bytes(jar.read(companion))
-        cp.extend([content, create, sable, work / "companion.jar"])
+        tests = [f"{scenario}RuntimeTest.java"]
+        cp.extend([content, create])
+        if boats:
+            with zipfile.ZipFile(sable) as jar:
+                companion, = [n for n in jar.namelist() if "/sable-companion-common-" in n and n.endswith(".jar")]
+                (work / "companion.jar").write_bytes(jar.read(companion))
+            cp.extend([sable, work / "companion.jar"])
         with zipfile.ZipFile(root / f"examples/windward-cove/Windward-Cove-{scenario}.zip") as save:
             save.extractall(work)
         (work / f"Windward Cove - {scenario}").rename(work / "world")
+        flight = scenario in ("Windborne", "Cockpit", "Cruise")
+        if flight:
+            tests.append("AirshipFlight.java")
+            # The linked controller stores its channels in the single-player inventory.
+            shutil.copyfile(work / "world/level.dat", work / "flight.dat")
+        if factory or flight:
+            with zipfile.ZipFile(create) as jar:
+                ponder, = [n for n in jar.namelist() if "/ponder-neoforge-" in n and n.endswith(".jar")]
+                (work / "ponder.jar").write_bytes(jar.read(ponder))
+            cp.append(work / "ponder.jar")
     classpath = os.pathsep.join(map(str, [core, work / "api.jar", *cp]))
     subprocess.run(["javac", "-proc:none", "--release", "21", "-cp", classpath, "-d", classes,
-                    root / "tools/tests/create" / test], check=True)
+                    *(root / "tools/tests/create" / test for test in tests)], check=True)
     subprocess.run(["jar", "cf", mods / "windtest.jar", "-C", classes, "."], check=True)
     (work / "server.properties").write_text("""server-ip=127.0.0.1
 server-port=0
@@ -151,10 +186,17 @@ generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":
 """)
     log = out / f"{name}.log"
     with log.open("w") as stream:
-        subprocess.run(["java", "-Xmx2900m", "-XX:ActiveProcessorCount=4", "-Da4mc.windtest=true",
-                        "-Dterminal.jline=false", "-Dterminal.ansi=false", "@" + str(launch), "nogui"],
-                       cwd=work, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-                       timeout=180, check=True)
+        def launch_server(*flags):
+            subprocess.run(["java", "-Xmx2900m", "-XX:ActiveProcessorCount=4", "-Da4mc.windtest=true",
+                            *flags, "-Dterminal.jline=false", "-Dterminal.ansi=false", "@" + str(launch), "nogui"],
+                           cwd=work, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+                           timeout=300 if scenario == "Cruise" else 180, check=True)
+
+        launch_server()
+        if factory:
+            if scenario.upper() + "_SAVE" not in log.read_text():
+                raise AssertionError(f"Factory run failed, see {log}")
+            launch_server("-Da4mc.windtest.reopen=true")
     if scenario:
         lines = [line for line in log.read_text().splitlines() if line.startswith(scenario.upper())]
         if not any(line.startswith(scenario.upper() + "_PASS") for line in lines):
@@ -164,6 +206,6 @@ generator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":
         check(log.read_text(), boats)
 
 
-for full in ((True,) if scenario else (False, True)):
+for full in combinations:
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         run(Path(tmp), full)

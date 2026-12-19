@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "create" }],
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    { "item": "create:flywheel" },
+    { "item": "aerodynamics4mc:wind_vane" },
+    { "item": "create:shaft" }
+  ],
+  "result": { "id": "aerodynamics4mc:wind_flywheel", "count": 1 }
+}

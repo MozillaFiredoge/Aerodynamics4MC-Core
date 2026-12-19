@@ -133,6 +133,23 @@ dependencies {
 	}!!)
 }
 
+// Only the optional Content integration needs Create. Compile against the same
+// Flywheel, Ponder and Registrate that ship in Create, never bundle them.
+if (stonecutter.current.version == "1.21.1") {
+	val createApi by configurations.creating { isCanBeConsumed = false }
+	dependencies.add(createApi.name, "maven.modrinth:create:UjX6dr61") // 6.0.10
+	val createLibraries = tasks.register<Sync>("extractCreateLibraries") {
+		from(createApi.elements.map { files -> zipTree(files.single().asFile) })
+		include("META-INF/jarjar/*.jar")
+		into(layout.buildDirectory.dir("create-libraries"))
+	}
+	sourceSets.matching { it.name == "content" }.all {
+		java.srcDir(rootProject.file("src/contentCreate/java"))
+		resources.srcDir(rootProject.file("src/contentCreate/resources"))
+		compileClasspath += createApi + files(createLibraries).asFileTree.matching { include("**/*.jar") }
+	}
+}
+
 tasks.named("createMinecraftArtifacts") {
 	dependsOn(tasks.named("stonecutterGenerate"))
 }

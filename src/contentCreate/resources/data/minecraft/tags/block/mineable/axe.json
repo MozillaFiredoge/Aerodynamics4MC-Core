@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "aerodynamics4mc:wind_flywheel", "required": false },
+    { "id": "aerodynamics4mc:wind_power_bearing", "required": false }
+  ]
+}

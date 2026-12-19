@@ -49,6 +49,7 @@ public final class ModBlocks {
 	public static final Identifier WIND_VANE_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_vane");
 	public static final Identifier WIND_CATCHER_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_catcher");
 	public static final Identifier ROOM_GAUGE_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "room_gauge");
+	public static final Identifier WIND_DIAL_ID = Identifier.fromNamespaceAndPath(ModTemplate.MOD_ID, "wind_dial");
 
 
 	//? neoforge {
@@ -65,6 +66,7 @@ public final class ModBlocks {
 	public static final DeferredBlock<Block> WIND_VANE_BLOCK = registerBlock(WIND_VANE_ID.getPath(), properties -> new WindVaneBlock(properties.strength(0.8f).noOcclusion()));
 	public static final DeferredBlock<Block> WIND_CATCHER_BLOCK = registerBlock(WIND_CATCHER_ID.getPath(), properties -> new WindCatcherBlock(properties.strength(1.5f).noOcclusion()));
 	public static final DeferredBlock<Block> ROOM_GAUGE_BLOCK = registerBlock(ROOM_GAUGE_ID.getPath(), properties -> new RoomGaugeBlock(properties.strength(1.5f)));
+	public static final DeferredBlock<Block> WIND_DIAL_BLOCK = registerBlock(WIND_DIAL_ID.getPath(), properties -> new WindDialBlock(properties.strength(1.5f)));
 
 	public static final java.util.function.Supplier<BlockEntityType<FanBlockEntity>> FAN_BLOCK_ENTITY =
 			BLOCK_ENTITIES.register(FAN_ID.getPath(), () ->
@@ -106,6 +108,14 @@ public final class ModBlocks {
 					/*new BlockEntityType<>(RoomGaugeBlockEntity::new, java.util.Set.of(ROOM_GAUGE_BLOCK.get()), null)
 					*///?}
 			);
+	public static final java.util.function.Supplier<BlockEntityType<WindDialBlockEntity>> WIND_DIAL_BLOCK_ENTITY =
+			BLOCK_ENTITIES.register(WIND_DIAL_ID.getPath(), () ->
+					//? >=1.21.11 {
+					new BlockEntityType<>(WindDialBlockEntity::new, WIND_DIAL_BLOCK.get())
+					//?} <1.21.11 {
+					/*new BlockEntityType<>(WindDialBlockEntity::new, java.util.Set.of(WIND_DIAL_BLOCK.get()), null)
+					*///?}
+			);
 	//?}
 
 	//? fabric {
@@ -119,12 +129,14 @@ public final class ModBlocks {
 	public static Block WIND_VANE_BLOCK = register(WIND_VANE_ID.getPath(), WindVaneBlock::new, Block.Properties.of().strength(0.8f).noOcclusion(), true);
 	public static Block WIND_CATCHER_BLOCK = register(WIND_CATCHER_ID.getPath(), WindCatcherBlock::new, Block.Properties.of().strength(1.5f).noOcclusion(), true);
 	public static Block ROOM_GAUGE_BLOCK = register(ROOM_GAUGE_ID.getPath(), RoomGaugeBlock::new, Block.Properties.of().strength(1.5f), true);
+	public static Block WIND_DIAL_BLOCK = register(WIND_DIAL_ID.getPath(), WindDialBlock::new, Block.Properties.of().strength(1.5f), true);
 
 	public static BlockEntityType<FanBlockEntity> FAN_BLOCK_ENTITY = register(FAN_ID.getPath(), FanBlockEntity::new, FAN_BLOCK);
 	public static BlockEntityType<WindTurbineProbeBlockEntity> WIND_TURBINE_PROBE_BLOCK_ENTITY = register(WIND_TURBINE_PROBE_ID.getPath(), WindTurbineProbeBlockEntity::new, WIND_TURBINE_PROBE_BLOCK);
 	public static BlockEntityType<WindVaneBlockEntity> WIND_VANE_BLOCK_ENTITY = register(WIND_VANE_ID.getPath(), WindVaneBlockEntity::new, WIND_VANE_BLOCK);
 	public static BlockEntityType<WindCatcherBlockEntity> WIND_CATCHER_BLOCK_ENTITY = register(WIND_CATCHER_ID.getPath(), WindCatcherBlockEntity::new, WIND_CATCHER_BLOCK);
 	public static BlockEntityType<RoomGaugeBlockEntity> ROOM_GAUGE_BLOCK_ENTITY = register(ROOM_GAUGE_ID.getPath(), RoomGaugeBlockEntity::new, ROOM_GAUGE_BLOCK);
+	public static BlockEntityType<WindDialBlockEntity> WIND_DIAL_BLOCK_ENTITY = register(WIND_DIAL_ID.getPath(), WindDialBlockEntity::new, WIND_DIAL_BLOCK);
 	*///?}
 
 	//? fabric {
@@ -145,6 +157,7 @@ public final class ModBlocks {
 				output.accept(WIND_VANE_BLOCK);
 				output.accept(WIND_CATCHER_BLOCK);
 				output.accept(ROOM_GAUGE_BLOCK);
+				output.accept(WIND_DIAL_BLOCK);
 			})
 			.build();
 	*///?}
@@ -164,6 +177,7 @@ public final class ModBlocks {
 						output.accept(WIND_VANE_BLOCK.get());
 						output.accept(WIND_CATCHER_BLOCK.get());
 						output.accept(ROOM_GAUGE_BLOCK.get());
+						output.accept(WIND_DIAL_BLOCK.get());
 					})
 					.build()
 			);

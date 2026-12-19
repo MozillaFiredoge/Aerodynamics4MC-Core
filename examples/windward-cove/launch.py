@@ -77,7 +77,7 @@ def pier():
 
 
 def build(folder, site=pier, name="Twin Sails", title="双帆试航", start=(-9.5, 64, 35.3, 180, 14),
-          sea_breeze=True):
+          sea_breeze=True, inventory=None):
     c.passage = c.sailing = c.shipping = c.downpour = False
     c.natural = c.moving_flags = True
     c.terrain()
@@ -99,7 +99,7 @@ def build(folder, site=pier, name="Twin Sails", title="双帆试航", start=(-9.
                 SpawnX=I(int(x // 1)), SpawnY=I(y), SpawnZ=I(int(z)), SpawnAngle=n.Float(yaw))
     data["GameRules"]["doDaylightCycle"] = S("true")
     data["Player"].update(Pos=L[n.Double]([x, y, z]), Rotation=L[n.Float]([yaw, pitch]),
-                          SelectedItemSlot=I(0), Inventory=L[C]([
+                          SelectedItemSlot=I(0), Inventory=L[C](inventory if inventory is not None else [
                               item(1, MOD + "wind_meter"), item(2, "feather", 16),
                               item(3, "create:wrench"), item(4, "spyglass"), item(5, "glass")]))
     save.save()

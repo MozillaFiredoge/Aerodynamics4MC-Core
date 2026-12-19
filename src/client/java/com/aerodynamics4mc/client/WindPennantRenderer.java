@@ -13,6 +13,8 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BannerPatterns;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -35,14 +37,18 @@ public final class WindPennantRenderer {
         cleanupTick = 0;
     }
 
-    /** A plain standing banner on a fence is a pennant. Retain normal rendering for all other banners. */
-    public boolean render(BlockPos pos, DyeColor dye, PoseStack stack, int light,
+    /** A plain banner makes a pennant. A single white horizontal stripe on orange makes a windsock. */
+    public boolean render(BlockPos pos, DyeColor dye, BannerPatternLayers patterns, PoseStack stack, int light,
                           //? >=1.21.11 {
                           SubmitNodeCollector buffers
                           //?} else {
                           /*MultiBufferSource buffers
                           *///?}
     ) {
+        var layers = patterns.layers();
+        boolean sock = dye == DyeColor.ORANGE && layers.size() == 1 && layers.getFirst().color() == DyeColor.WHITE
+                && layers.getFirst().pattern().is(BannerPatterns.STRIPE_MIDDLE);
+        if (!sock && !layers.isEmpty()) return false;
         Minecraft client = Minecraft.getInstance();
         var world = client.level;
         if (world == null || !world.isLoaded(pos) || !world.getBlockState(pos.below()).is(BlockTags.FENCES)) {
@@ -58,9 +64,9 @@ public final class WindPennantRenderer {
             flags.values().removeIf(f -> tick < f.lastTick() || tick - f.lastTick() > 40);
         }
         PennantMotion motion = flags.get(pos);
-        if (motion == null) {
-            if (flags.size() >= MAX_VISIBLE) return false;
-            motion = new PennantMotion(pos.asLong() ^ (pos.getX() * 73L + pos.getY() * 37L));
+        if (motion == null || motion.windsock != sock) {
+            if (motion == null && flags.size() >= MAX_VISIBLE) return false;
+            motion = new PennantMotion(pos.asLong() ^ (pos.getX() * 73L + pos.getY() * 37L), sock);
             flags.put(pos.immutable(), motion);
         }
         if (motion.lastTick() != tick) {
@@ -70,7 +76,7 @@ public final class WindPennantRenderer {
             var frame = MovingAir.at(world, point, null);
             Vec3 wind = environment.decorationWindAt(world, frame == null ? point : frame.worldPoint());
             if (frame != null) wind = frame.toDeck().apply(frame.apparent(wind));
-            motion.advance(tick, wind, 0.77 + 0.93 * fences);
+            motion.advance(tick, wind, sock ? Math.min(3.3, 1.25 + 0.80 * fences) : 0.77 + 0.93 * fences);
         }
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3[] points = new Vec3[PennantMotion.LINKS + 1];
@@ -79,17 +85,22 @@ public final class WindPennantRenderer {
         int trim = dye == DyeColor.WHITE || dye == DyeColor.YELLOW ? 0xff254364 : 0xffffefd0;
         var layer = WindMesh.layer("white_wool", false);
         //? >=1.21.11 {
-        buffers.submitCustomGeometry(stack, layer, (pose, out) -> draw(pose, out, points, light, color, trim));
+        buffers.submitCustomGeometry(stack, layer, (pose, out) -> draw(pose, out, points, light, color, trim, sock));
         //?} else {
-        /*draw(stack.last(), buffers.getBuffer(layer), points, light, color, trim);
+        /*draw(stack.last(), buffers.getBuffer(layer), points, light, color, trim, sock);
         *///?}
         return true;
     }
 
-    private static void draw(PoseStack.Pose pose, VertexConsumer out, Vec3[] points, int light, int color, int trim) {
+    private static void draw(PoseStack.Pose pose, VertexConsumer out, Vec3[] points, int light, int color, int trim,
+                             boolean sock) {
         post(pose, out, light, 0.00, 1.79, 0.0625, 0xff66422a);
         post(pose, out, light, 1.79, 1.93, 0.09, 0xffe6ad53);
         post(pose, out, light, 0.57, 0.68, 0.072, 0xffd79345);
+        if (sock) {
+            windsock(pose, out, points, light);
+            return;
+        }
         Vec3 lastTop = points[0].add(0, 0.53, 0);
         Vec3 lastBottom = points[0].add(0, -0.53, 0);
         for (int i = 1; i < points.length; i++) {
@@ -126,6 +137,40 @@ public final class WindPennantRenderer {
         WindMesh.vertex(pose, out, light, tint, b, u, 1);
         WindMesh.vertex(pose, out, light, tint, c, u + 0.25f, 1);
         WindMesh.vertex(pose, out, light, tint, d, u + 0.25f, 0);
+    }
+
+    private static void windsock(PoseStack.Pose pose, VertexConsumer out, Vec3[] path, int light) {
+        Vec3 pivot = new Vec3(0.5, path[0].y, 0.5);
+        Vec3 forward = path[0].subtract(pivot).normalize();
+        Vec3 across = new Vec3(-forward.z, 0, forward.x);
+        Vec3 strap = across.scale(0.035);
+        for (int end : new int[]{-1, 1}) {
+            Vec3 rim = path[0].add(0, end * 0.42, 0);
+            WindMesh.quad(pose, out, light, 0xff524535, pivot.add(strap), pivot.subtract(strap),
+                    rim.subtract(strap), rim.add(strap));
+        }
+        // Eight-sided open rings. The frame stays aligned with the swivel even in a vertical lull.
+        Vec3[] previous = new Vec3[8], ring = new Vec3[8];
+        for (int i = 0; i < path.length; i += 2) {
+            double radius = 0.42 - 0.24 * i / (path.length - 1);
+            Vec3 tangent = i == 0 ? forward : path[i].subtract(path[i - 2]);
+            Vec3 up = across.cross(tangent).normalize();
+            for (int j = 0; j < 8; j++) {
+                double angle = j * Math.PI / 4;
+                ring[j] = path[i].add(up.scale(radius * Math.cos(angle))).add(across.scale(radius * Math.sin(angle)));
+            }
+            if (i > 0) {
+                int tint = i == 4 || i == 6 || i == 12 || i == 14 ? 0xfffff4db : 0xffff551c;
+                for (int j = 0; j < 8; j++) {
+                    int next = (j + 1) % 8;
+                    int shade = WindMesh.shade(tint, 0.84 + 0.16 * Math.cos((j + 0.5) * Math.PI / 4));
+                    WindMesh.quad(pose, out, light, shade, previous[j], previous[next], ring[next], ring[j]);
+                }
+            }
+            Vec3[] swap = previous;
+            previous = ring;
+            ring = swap;
+        }
     }
 
     private static void post(PoseStack.Pose pose, VertexConsumer out, int light, double minY, double maxY,

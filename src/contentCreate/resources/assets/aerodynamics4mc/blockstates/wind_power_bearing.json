@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=up":    { "model": "aerodynamics4mc:block/wind_power_bearing" },
+    "facing=down":  { "model": "aerodynamics4mc:block/wind_power_bearing", "x": 180 },
+    "facing=north": { "model": "aerodynamics4mc:block/wind_power_bearing", "x": 90 },
+    "facing=east":  { "model": "aerodynamics4mc:block/wind_power_bearing", "x": 90, "y": 90 },
+    "facing=south": { "model": "aerodynamics4mc:block/wind_power_bearing", "x": 90, "y": 180 },
+    "facing=west":  { "model": "aerodynamics4mc:block/wind_power_bearing", "x": 90, "y": 270 }
+  }
+}

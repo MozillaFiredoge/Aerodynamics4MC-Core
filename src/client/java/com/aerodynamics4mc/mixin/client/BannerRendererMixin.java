@@ -25,9 +25,9 @@ abstract class BannerRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void a4mc$windPennant(BannerRenderState state, PoseStack pose, SubmitNodeCollector buffers,
                                   CameraRenderState camera, CallbackInfo ci) {
-        if (state.standing && state.patterns.layers().isEmpty() && state.breakProgress == null
+        if (state.standing && state.breakProgress == null
                 && AeroClientMod.getInstance().getWindPennantRenderer().render(
-                        state.blockPos, state.baseColor, pose, state.lightCoords, buffers)) {
+                        state.blockPos, state.baseColor, state.patterns, pose, state.lightCoords, buffers)) {
             ci.cancel();
         }
     }
@@ -37,9 +37,9 @@ abstract class BannerRendererMixin {
     private void a4mc$windPennant(BannerBlockEntity banner, float partial, PoseStack pose, MultiBufferSource buffers,
                                   int light, int overlay, CallbackInfo ci) {
         if (banner.getLevel() != null && banner.getLevel() == Minecraft.getInstance().level
-                && banner.getBlockState().getBlock() instanceof BannerBlock && banner.getPatterns().layers().isEmpty()
+                && banner.getBlockState().getBlock() instanceof BannerBlock
                 && AeroClientMod.getInstance().getWindPennantRenderer().render(
-                        banner.getBlockPos(), banner.getBaseColor(), pose, light, buffers)) {
+                        banner.getBlockPos(), banner.getBaseColor(), banner.getPatterns(), pose, light, buffers)) {
             ci.cancel();
         }
     }

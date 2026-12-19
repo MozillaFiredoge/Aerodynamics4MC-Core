@@ -96,7 +96,7 @@ public final class TugRuntimeTest {
     private static void checkTransforms() {
         int count = 0;
         for (String id : new String[]{"aerodynamics4mc:fan", "aerodynamics4mc:wind_vane",
-                "aerodynamics4mc:wind_catcher", "aerodynamics4mc:room_gauge",
+                "aerodynamics4mc:wind_catcher", "aerodynamics4mc:room_gauge", "aerodynamics4mc:wind_dial",
                 "aerodynamics4mc_compat_create_aeronautics:airfoil_wing"}) {
             var block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(id)).orElseThrow();
             var facing = block instanceof FanBlock ? BlockStateProperties.FACING : BlockStateProperties.HORIZONTAL_FACING;
@@ -108,7 +108,7 @@ public final class TugRuntimeTest {
                         var result = transform.apply(state);
                         check(result.getValue(facing) == expected, "Incorrect facing after transform of " + state);
                         // Sensor readings are transient. Fan control and airfoil variants must survive placement.
-                        if (block instanceof FanBlock || id.endsWith(":airfoil_wing")) {
+                        if (block instanceof FanBlock || id.endsWith(":wind_dial") || id.endsWith(":airfoil_wing")) {
                             check(result == state.setValue(facing, expected), "Lost settings on " + state);
                         }
                         count++;

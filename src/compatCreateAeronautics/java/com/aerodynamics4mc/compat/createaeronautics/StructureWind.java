@@ -3,6 +3,7 @@ package com.aerodynamics4mc.compat.createaeronautics;
 import com.aerodynamics4mc.runtime.AeroBlockBehaviors;
 import com.aerodynamics4mc.runtime.AeroServerRuntime;
 import com.aerodynamics4mc.runtime.FanAirflow;
+import dev.ryanhcode.sable.api.block.propeller.BlockEntitySubLevelPropellerActor;
 import dev.ryanhcode.sable.api.physics.force.ForceTotal;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -36,6 +37,7 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 
 	private static final int BODIES_PER_TICK = 4;
 	private static final int MAX_MOVING_SURFACES = 64;
+	private static final int MAX_ACTORS = 128;
 	private static final double MAX_ACCELERATION = 3.0;
 	private final Map<ServerLevel, Fleet> fleets = new WeakHashMap<>();
 
@@ -49,6 +51,7 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 	}
 
 	private static final class Hull {
+		final CruiseAssist cruise = new CruiseAssist();
 		final ForceTotal impulses = new ForceTotal();
 		final Vector3d force = new Vector3d();
 		final Vector3d impulse = new Vector3d();
@@ -125,7 +128,8 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 			if (firstStep && i < budget) {
 				if (hull == null) {
 					hull = new Hull();
-					hull.faces = WindSurfaces.build(world, plots, body.getPlot().getBoundingBox());
+					hull.faces = WindSurfaces.build(world, plots, body.getPlot().getBoundingBox(),
+								body.getFloatingBlockController().needsTicking());
 					fleet.hulls.put(body, hull);
 				}
 				hull.sampleTick = now;
@@ -148,11 +152,16 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 		var pose = body.logicalPose();
 		Vector3d force = hull.force.zero();
 		// Leave fast vehicles to their own flight controls. No extra lift, torque or still-air drag.
-		double response = Math.clamp((14 - Math.hypot(velocity.x, velocity.z)) / 8, 0, 1);
+		double speed = Math.hypot(velocity.x, velocity.z);
+		double response = CruiseAssist.speedResponse(speed);
 		if (response <= 0) return;
+		boolean floating = body.getFloatingBlockController().needsTicking();
 		Map<BlockPos, Air> samples = new HashMap<>();
 		Vector3d normal = new Vector3d();
 		Vector3d center = new Vector3d();
+		double cruiseResponse = floating ? CruiseAssist.floatingResponse(speed) : 1;
+		if (cruiseResponse > 0) sampleThrust(body, hull.cruise, velocity);
+		else hull.cruise.begin(0, 0, 0, 0);
 		for (var face : hull.faces) {
 			normal.zero().setComponent(face.axis(), 1.0);
 			pose.transformNormal(normal, normal);
@@ -160,7 +169,7 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 			BlockPos p = face.center();
 			center.set(p.getX()+0.5, p.getY()+0.5, p.getZ()+0.5);
 			pose.transformPosition(center, center);
-			contribute(world, samples, jets, body.getUniqueId(), velocity, force, center, normal, face.side(), face.area(), face.response());
+			contribute(world, samples, jets, body.getUniqueId(), velocity, hull, center, normal, face.side(), face.area(), face.response(), floating);
 		}
 
 		// Once a bearing assembles, its sails leave the plot blocks. Sable exposes the
@@ -184,18 +193,42 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 				center.set(p.getX()+0.5, p.getY()+0.5, p.getZ()+0.5);
 				rigPose.transformPosition(center, center);
 				pose.transformPosition(center, center);
-				contribute(world, samples, jets, body.getUniqueId(), velocity, force, center, normal, 0, 1, drag);
+				contribute(world, samples, jets, body.getUniqueId(), velocity, hull, center, normal, 0, 1, drag, floating);
 			}
 		}
+		double mass = body.getMassTracker().getMass();
+		double assist = hull.cruise.force(mass) * cruiseResponse;
+		force.add(assist * hull.cruise.east(), 0, assist * hull.cruise.south());
 		force.y = 0;
 		force.mul(response);
-		double cap = body.getMassTracker().getMass() * MAX_ACCELERATION;
+		double cap = mass * MAX_ACCELERATION;
 		if (!force.isFinite()) force.zero();
 		else if (force.lengthSquared() > cap*cap) force.normalize(cap);
 	}
 
+	// Read the same signed thrust as Sable, once per sample. Ignore partial
+	// totals on very complex builds so opposing propellers always cancel.
+	private static void sampleThrust(ServerSubLevel body, CruiseAssist cruise, Vector3d velocity) {
+		Vector3d thrust = new Vector3d();
+		int budget = MAX_ACTORS;
+		for (var actor : body.getPlot().getBlockEntityActors()) {
+			if (--budget < 0) {
+				thrust.zero();
+				break;
+			}
+			if (!(actor instanceof BlockEntitySubLevelPropellerActor motor)) continue;
+			var propeller = motor.getPropeller();
+			if (!propeller.isActive()) continue;
+			var axis = propeller.getBlockDirection();
+			double power = propeller.getScaledThrust();
+			thrust.add(axis.getStepX() * power, axis.getStepY() * power, axis.getStepZ() * power);
+		}
+		body.logicalPose().transformNormal(thrust, thrust);
+		cruise.begin(thrust.x, thrust.z, velocity.x, velocity.z);
+	}
+
 	private static void contribute(ServerLevel world, Map<BlockPos, Air> samples, ShipJets jets, UUID owner, Vector3d velocity,
-								   Vector3d force, Vector3d center, Vector3d normal, int side, double area, double response) {
+								   Hull hull, Vector3d center, Vector3d normal, int side, double area, double response, boolean floating) {
 		BlockPos pos = BlockPos.containing(center.x, center.y, center.z);
 		if (world.isOutsideBuildHeight(pos)) return;
 		var chunk = world.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
@@ -219,9 +252,27 @@ public final class StructureWind implements AeroBlockBehaviors.Provider {
 		if (speed2 < 0.05*0.05) return;
 		double through = normal.x*east + normal.z*south;
 		if (side*through < 0) return;
-		// A tailwind cannot keep accelerating a craft already outrunning the flow.
-		double remaining = Math.clamp(1 - (velocity.x*east + velocity.z*south)/speed2, 0, 1);
-		force.fma(through * remaining * response * area * exposed, normal);
+		double remaining;
+		if (floating) {
+			// Levitite already damps motion. Resolve wind on each face so that outrunning
+			// a quartering tailwind never switches off the pressure on the craft's side.
+			if (Math.abs(through) < 1e-8) return;
+			double travel = velocity.x * normal.x + velocity.z * normal.z;
+			remaining = Math.clamp(1 - travel / through, 0, 1);
+			// Represent partial relief of the native drag in a following wind. Keep
+			// fan jets bounded by their own speed and leave still-air flight unchanged.
+			double weather = air.weather.x * normal.x + air.weather.z * normal.z;
+			double fraction = Math.clamp(weather / through, 0, 1);
+			remaining = Math.max(remaining, 0.35 * fraction) * (1 + 0.65 * fraction);
+		} else {
+			remaining = Math.clamp(1 - (velocity.x*east + velocity.z*south)/speed2, 0, 1);
+		}
+		double effectiveArea = response * area * exposed;
+		hull.force.fma(through * remaining * effectiveArea, normal);
+		// A low-response hull catches some wind, but cloth is much more efficient
+		// at turning the intercepted flow into useful cruise thrust.
+		double catchArea = effectiveArea * Math.min(1, response);
+		hull.cruise.receive(air.weather.x, air.weather.z, normal.x, normal.z, catchArea);
 	}
 
 	private static Air airAt(ServerLevel world, BlockPos pos) {
