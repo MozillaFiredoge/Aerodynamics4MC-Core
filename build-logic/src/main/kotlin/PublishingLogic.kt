@@ -79,10 +79,15 @@ fun Project.configureModPublishing(ctx: Context) {
 			val directory = rootProject.layout.buildDirectory.dir("libs/${ctx.basicVersion}")
 			file.set(directory.map { it.file("${ctx.modId}-${ctx.fullVersion}.jar") })
 			additionalFiles.from(directory.map { it.file("${ctx.modId}-content-${ctx.fullVersion}.jar") })
+			if (ctx.supportsCreate) {
+				additionalFiles.from(directory.map { it.file("${ctx.createAeronauticsArtifactId}-${ctx.fullVersion}.jar") })
+			}
 			additionalFiles.from(directory.map { it.file("${ctx.modId}-${ctx.fullVersion}-sources.jar") })
 		} else {
 			file.set(jarTask.flatMap(Jar::getArchiveFile))
-			additionalFiles.from(contentTask, srcJarTask.flatMap(Jar::getArchiveFile))
+			additionalFiles.from(contentTask)
+			if (ctx.supportsCreate) additionalFiles.from(tasks.named("createAeronauticsCompatJar"))
+			additionalFiles.from(srcJarTask.flatMap(Jar::getArchiveFile))
 		}
 		type = releaseType
 		version = ctx.fullVersion

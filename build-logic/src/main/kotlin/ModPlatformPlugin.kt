@@ -138,7 +138,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		bundleSourceSetIntoMainJar(clientSourceSet, mainSourceSet)
 		val contentClientSourceSet = configureFeatureSourceSet("contentClient", mainSourceSet, contentSourceSet, clientSourceSet)
 		configureContentAddonJar(ctx, contentSourceSet, contentClientSourceSet)
-		if (ctx.loader == Loader.NeoForge) {
+		if (ctx.supportsCreate) {
 			val createAeronauticsCompatSourceSet = configureFeatureSourceSet("compatCreateAeronautics", mainSourceSet)
 			configureCreateAeronauticsCompatJar(ctx, createAeronauticsCompatSourceSet)
 		}
@@ -257,9 +257,6 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		ctx: Context,
 		compatSourceSet: SourceSet
 	) {
-		if (ctx.loader != Loader.NeoForge) {
-			return
-		}
 		(dependencies.add(
 			compatSourceSet.compileOnlyConfigurationName,
 			"dev.ryanhcode.sable:sable-neoforge-1.21.1:2.0.0"
@@ -277,7 +274,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val compatJar = tasks.register<Jar>("createAeronauticsCompatJar") {
 			group = "build"
 			description = "Builds the Create Aeronautics compatibility addon jar."
-			archiveBaseName.set("${ctx.modId}-compat-create-aeronautics")
+			archiveBaseName.set(ctx.createAeronauticsArtifactId)
 			dependsOn(compatManifestTask, tasks.named(compatSourceSet.classesTaskName))
 			from(compatSourceSet.output)
 			from(compatManifestDir)
@@ -289,7 +286,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 		val compatSourcesJar = tasks.register<Jar>("createAeronauticsCompatSourcesJar") {
 			group = "build"
 			description = "Builds the Create Aeronautics compatibility addon sources jar."
-			archiveBaseName.set("${ctx.modId}-compat-create-aeronautics")
+			archiveBaseName.set(ctx.createAeronauticsArtifactId)
 			archiveClassifier.set("sources")
 			from(compatSourceSet.allSource)
 		}
@@ -520,7 +517,7 @@ abstract class ModPlatformPlugin @Inject constructor() : Plugin<Project> {
 			tasks.named(contentJarTask),
 			tasks.named("contentSourcesJar")
 		)
-		if (ctx.loader == Loader.NeoForge) {
+		if (ctx.supportsCreate) {
 			collectedArtifacts += tasks.named("createAeronauticsCompatJar")
 			collectedArtifacts += tasks.named("createAeronauticsCompatSourcesJar")
 		}

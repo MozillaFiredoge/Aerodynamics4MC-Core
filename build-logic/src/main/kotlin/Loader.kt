@@ -196,6 +196,18 @@ sealed class Loader(val id: String) {
 			}
 
 			addDeps(ctx.extension.dependencies.required, "required")
+			if (ctx.supportsCreate) {
+				// Windworks is part of Content and only registers when Create is present.
+				forgeDeps.add(
+					ForgeDependency(
+						modId = "create",
+						side = "BOTH",
+						versionRange = "[6.0.0,)",
+						mandatory = false,
+						type = "optional"
+					)
+				)
+			}
 			forgeDeps.add(
 				ForgeDependency(
 					modId = ctx.modId,
@@ -242,8 +254,10 @@ sealed class Loader(val id: String) {
 			}
 
 			required("minecraft", ctx.currentMcVersion)
-			required(ctx.loader.id, "[1,)")
+			// Sable 2.0.0's minimum NeoForge and its minimum supported Create when installed.
+			required(ctx.loader.id, "[21.1.228,)")
 			required(ctx.modId, "[${ctx.baseVersion},)")
+			required("create", "[6.0.10,)")
 			required("sable", "[2.0.0,3.0.0)")
 			required("simulated", "[1.3.0,)")
 			required("aeronautics", "[1.3.0,)")

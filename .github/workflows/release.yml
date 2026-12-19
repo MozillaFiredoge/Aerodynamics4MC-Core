@@ -123,34 +123,28 @@ jobs:
           name: changelog
           path: .
 
+      - name: Verify downloads and make paired gameplay ZIPs
+        run: python3 tools/check-release.py --all-natives --stage release-assets
+
       - name: Create or update GitHub release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           echo "Creating or updating release for $TAG"
-          # Try to create the release first
-          if ! gh release create "$TAG" \
-            --title "$TAG" \
-            --notes-file CHANGELOG.md \
-            --latest \
-            --verify-tag \
-            ./build/libs/$TAG/*; then
-
-            echo "Release already exists. Updating existing release..."
-
-            # Update release notes and mark as latest
+          if gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" release-assets/* --clobber
             gh release edit "$TAG" \
               --title "$TAG" \
               --notes-file CHANGELOG.md \
               --latest
-
-            # Re-upload artifacts (delete first to avoid duplicates)
-            for FILE in ./build/libs/$TAG/*; do
-              NAME=$(basename "$FILE")
-              gh release delete-asset "$TAG" "$NAME" -y || true
-              gh release upload "$TAG" "$FILE" --clobber
-            done
+          else
+            gh release create "$TAG" \
+              --title "$TAG" \
+              --notes-file CHANGELOG.md \
+              --latest \
+              --verify-tag \
+              release-assets/*
           fi
 
   api-maven-release:
@@ -214,7 +208,6 @@ jobs:
     name: Release to Platforms
     runs-on: ubuntu-latest
     needs: prepare
-    continue-on-error: true
 
     env:
       MOD_IS_RELEASE: true

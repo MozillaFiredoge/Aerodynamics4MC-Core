@@ -21,6 +21,9 @@ class Context(
 		stonecutter.current.version
 	}
 
+	val supportsCreate: Boolean get() = loader == Loader.NeoForge && currentMcVersion == "1.21.1"
+	val createAeronauticsArtifactId: String get() = "$modId-compat-create-aeronautics"
+
 	val modId: String by lazy { require("mod.id") }
 	val modName: String by lazy { require("mod.name") }
 	val modGroup: String by lazy { require("mod.group") }
