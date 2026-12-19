@@ -1,0 +1,100 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.mozillafiredoge",
+    "module": "aerodynamics4mc-api",
+    "version": "1.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "aerodynamics4mc-api-1.1.0.jar",
+          "url": "aerodynamics4mc-api-1.1.0.jar",
+          "size": 91559,
+          "sha512": "2015faf291560dea18b051cd0cfc57f6224f5b8bd3d4191a7669aa0305062aed53dc486c90bfb116f87a062e6bd317fe408c8765d7f94e0977a211124968b715",
+          "sha256": "e07bdb4895ba36809eda9f8302fa9bf7d34554afd79ee8dbd29167e858bf727c",
+          "sha1": "43fa880b8d8d9c71e70c961f4b0da005e634ff25",
+          "md5": "9a4a623db30b18bc56d8c9d94eb76475"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aerodynamics4mc-api-1.1.0.jar",
+          "url": "aerodynamics4mc-api-1.1.0.jar",
+          "size": 91559,
+          "sha512": "2015faf291560dea18b051cd0cfc57f6224f5b8bd3d4191a7669aa0305062aed53dc486c90bfb116f87a062e6bd317fe408c8765d7f94e0977a211124968b715",
+          "sha256": "e07bdb4895ba36809eda9f8302fa9bf7d34554afd79ee8dbd29167e858bf727c",
+          "sha1": "43fa880b8d8d9c71e70c961f4b0da005e634ff25",
+          "md5": "9a4a623db30b18bc56d8c9d94eb76475"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aerodynamics4mc-api-1.1.0-sources.jar",
+          "url": "aerodynamics4mc-api-1.1.0-sources.jar",
+          "size": 38524,
+          "sha512": "037bee0c4b759e88da1d1573e4041f4277f38cbb46a65dabd6701fa99244ef1f1cf35d3c5bbbc91c06769b009d72c61bb3fc8e69f6e835df4549767a3ef2d381",
+          "sha256": "0321824c4102cabf84d6903c7d52616c427978a581ce0416d5c86ce679dc266c",
+          "sha1": "060ac007e2ce51ae3abaf548cfb62f58e6fcc6bb",
+          "md5": "63c1d558ea8b14de30f5c121934f4f01"
+        }
+      ]
+    },
+    {
+      "name": "javadocElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "aerodynamics4mc-api-1.1.0-javadoc.jar",
+          "url": "aerodynamics4mc-api-1.1.0-javadoc.jar",
+          "size": 4346692,
+          "sha512": "547c8938128e75c5c2b76813104ddd49d5b1cecc7a6e717d7e7be00c2bbaa1cc40ee7f92c8b313739e821161b93b5a3700935d0b2a458564278831ce9267f9d1",
+          "sha256": "0ea2b4ffe1d59f509cf6e4392c0c1518304c9ab635770cabd393157d3f1c9253",
+          "sha1": "ad275c47e5e2a329191b3dfa6d14c6353787c26b",
+          "md5": "1d3f7a1598e67c7050616fb452ab1cc3"
+        }
+      ]
+    }
+  ]
+}
