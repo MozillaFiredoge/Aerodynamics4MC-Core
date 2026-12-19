@@ -2,7 +2,15 @@
 
 This document is the release-facing roadmap for Aerodynamics4MC. It defines what the mod is, what the public API should promise, and how future work should be prioritized.
 
-**1.1.0 is in development.** Natural weather now starts automatically in every dimension without a saved mode. Explicit choices survive upgrades. See the [weather guide](thermal-weather.md) for mode selection and storage.
+## 1.1.0 — Natural weather and Create
+
+[Player notes](releases/1.1.0.md) · [Release checks](release-1.1-qa.md)
+
+Natural weather starts automatically in every dimension without a saved mode. Explicit choices survive upgrades. See the [weather guide](thermal-weather.md) for mode selection and storage.
+
+The [Create integration](create-wind-zh.md) on NeoForge 1.21.1 includes ten playable saves. Three use just Core, Content and Create. In [Windworks](../examples/windward-cove/Windward-Cove-Windworks.zip), a Wind Power Bearing measures sheltered wind across a stationary rotor and powers a copper crushing line. [Reserve](../examples/windward-cove/Windward-Cove-Reserve.zip) adds a Wind Flywheel that stores surplus wind power, drives a stopped shaft and reports charge to a comparator. [Wake](../examples/windward-cove/Windward-Cove-Wake.zip) compares aligned and staggered mills. Players can measure wake losses and survey another site before building a rotor.
+
+The other seven maps use the aircraft compatibility add-on. In [Cruise](../examples/windward-cove/Windward-Cove-Cruise.zip), read the wind along your track and turn an auxiliary sail to shorten the powered leg of a cargo trip. Compare a [manual cargo airship](../examples/windward-cove/Windward-Cove-Windborne.zip) with [a dial and crosswind compensation](../examples/windward-cove/Windward-Cove-Cockpit.zip) on the same route. The [folding sail](../examples/windward-cove/Windward-Cove-Folding.zip) isolates the effect of raising a sail on an unpowered platform. Aeronautics handles lift and propulsion. A4MC adds horizontal wind pressure that fades out between 6 and 14 m/s of horizontal speed.
 
 The sections below describe 1.0.0 and earlier milestones. See the [1.0.0 player notes](releases/1.0.0.md) and [release checks](release-1.0-qa.md).
 
@@ -52,7 +60,7 @@ The helm now builds turn rate gradually and interpolates both the hull and camer
 The first weather pass checks the heat and water budgets, a 60-day uniform land and sea control, and day/night reversal on a simple coast. The [climate tests](../tools/tests/ThermalClimateTest.java) run with the integration contracts. Isolated tests cover an ordinary Overworld, a return after ten game days, and three separated server players.
 
 For the next weather pass, compare a valley, a mountain ridge and a broad coastline under the same clock. Check wind direction and duration, whether cloud and precipitation move together, and what a player can see and hear before rain arrives. Keep calm air, time at sea and sailing against the wind in the playtests.
-Before enabling natural weather by default, measure cost and disk growth during long journeys, try live multiplayer splits and reunions, and check transitions between overlapping areas. Collect first-time player feedback on finding the outbound gates and returning a receipt without commands.
+With natural weather now enabled by default, continue measuring cost and disk growth during long journeys. Test multiplayer groups as they split up, enter overlapping areas and meet again. Collect first-time player feedback on finding the outbound gates and returning a receipt without commands.
 
 ### Crafting and weather fixes carried over from the 0.3 preview
 

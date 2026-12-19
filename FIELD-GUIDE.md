@@ -8,9 +8,9 @@
 
 ## Installation
 
-**1.0.0** · [What's new](docs/releases/1.0.0.md) · [Try a round trip by sail](examples/round-trip/README.md)
+**1.1.0** · [What's new](docs/releases/1.1.0.md) · [Try a round trip by sail](examples/round-trip/README.md) · [Wind farms and airships](README.md#optional-worlds-on-neoforge-1211)
 
-For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4mc-…jar`) and **Content** (`aerodynamics4mc-content-…jar`) for the same Minecraft version, loader and mod release. Put both in the instance’s `mods/` folder. For multiplayer, install the matching pair on the server and each client. Published releases are listed on [Modrinth](https://modrinth.com/mod/aerodynamics4mc/versions).
+Use Java 21. For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4mc-…jar`) and **Content** (`aerodynamics4mc-content-…jar`) for the same Minecraft version, loader and mod release. Put both in the instance’s `mods/` folder. For multiplayer, install the matching set on the server and each client. Published releases are listed on [Modrinth](https://modrinth.com/mod/aerodynamics4mc/versions).
 
 | Minecraft | Loader | What to install for gameplay |
 | --- | --- | --- |
@@ -18,7 +18,9 @@ For the wind tunnel, instruments and sailboat, install **Core** (`aerodynamics4m
 | 1.21.11 | NeoForge | Core + Content |
 | 1.21.11 | Fabric | Fabric API + Core + Content |
 
-Core alone provides weather and the wind API for other mods. The separate Create Aeronautics compatibility JAR is for NeoForge 1.21.1 packs running Sable, Simulated and Aeronautics. Leave the compatibility, sources and Javadoc JARs out of a standard installation.
+Core alone provides weather and the wind API for other mods. Leave sources and Javadoc out of `mods/`.
+
+**Optional on NeoForge 1.21.1** · Add Create 6.0.10 to the pair for wind farms and encased fan measurements. To move structures with wind, also add the Create Aeronautics 1.3.3 bundle (includes Simulated), Sable 2.0.6 and the matching `aerodynamics4mc-compat-create-aeronautics` JAR. Leave the compatibility JAR out of other setups.
 
 **Upgrading to 1.1** — Back up the full world first, including its `aerodynamics4mc/weather/` directory. Replace older Core and Content JARs together on both sides. New and existing dimensions without a saved weather mode start in `natural`. To keep classic weather after upgrading, an operator can run `/aero weather classic` in the relevant dimension before or after the upgrade. All saved choices carry over.
 
@@ -27,6 +29,13 @@ Core alone provides weather and the wind API for other mods. The separate Create
 Face across the wind and drop a feather with **Q**. Watch which way it drifts. Stand just downwind of a solid wall and try again. Pick up the feather to unlock the wind vane recipe.
 
 Only airborne feathers catch the outdoor breeze. They settle on the ground, and the wind stops carrying them after two seconds on a long fall. A fan, windcatcher line or chimney can still move cargo in its path.
+
+## Read the wind with redstone
+
+Craft a [Cockpit Wind Dial](#survival-recipes) and leave the space above it clear. Put a redstone lamp on the east side and another on the west. Aim a fan across the top of the dial toward the east. The needle points downwind and the east lamp lights. Reverse the airflow and the west lamp takes over. You can do this with Core and Content alone.
+
+- Each horizontal face powers the side the wind blows toward. A comparator reads total horizontal speed. Sneak and right-click with an empty hand to switch between steady and pulsed output. Power the dial from above or below to mute the side outputs.
+- On a [moving deck](README.md#fly-with-create-aeronautics), face the bow when placing the dial. Right-click with an empty hand to switch between ground wind (amber G) and the wind you feel as you move (cyan A). Use a wind meter on the dial for a sail suggestion based on your course and the natural wind.
 
 ## Your first wind tunnel
 
@@ -153,6 +162,14 @@ Picking up the ingredient in the second column unlocks the recipe in the craftin
 | Room thermometer | Glass | Copper, glass, copper in one row and copper, redstone dust, copper below |
 | Wind turbine probe | Redstone torch | One redstone torch centred above a row of three copper ingots |
 | Wind vane | Feather | A feather followed by two iron nuggets in a row, with a stick under the middle nugget |
+| Cockpit Wind Dial | Wind vane | Copper, glass, copper across the top. Redstone dust, wind vane, redstone dust in the middle. Three copper ingots along the bottom |
+
+With Create on NeoForge 1.21.1, there are two more recipes. Place the ingredients in any order.
+
+| Craft | Unlock ingredient | Combine with |
+| --- | --- | --- |
+| [Wind Power Bearing](README.md#power-a-workshop-with-create) | Create windmill bearing | Wind vane and copper ingot |
+| [Wind Flywheel](examples/windward-cove/Windward-Cove-Reserve.zip) | Create flywheel | Wind vane and Create shaft |
 
 ## Your first sail
 

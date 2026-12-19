@@ -1,0 +1,54 @@
+1
+00:00:00,400 --> 00:00:04,100
+What can a sea breeze power?
+
+2
+00:00:06,100 --> 00:00:09,900
+Aerodynamics4MC 1.1
+CREATE  ×  CREATE AERONAUTICS
+
+3
+00:00:10,080 --> 00:00:12,460
+Let the sea breeze turn the sails.
+
+4
+00:00:12,580 --> 00:00:14,270
+Start the upwind mill.
+
+5
+00:00:14,330 --> 00:00:16,490
+In its wake, 12 lights drop to 9.
+
+6
+00:00:16,530 --> 00:00:18,460
+Off to the side, 12 stay lit.
+
+7
+00:00:18,830 --> 00:00:22,330
+Block the wind. Does the workshop stop?
+
+8
+00:00:22,550 --> 00:00:25,890
+The flywheel keeps crushing copper.
+
+9
+00:00:26,050 --> 00:00:28,510
+Check the wind direction.
+
+10
+00:00:28,630 --> 00:00:31,920
+Turn the sail to catch the tailwind.
+
+11
+00:00:32,030 --> 00:00:34,380
+Spin up both propellers.
+
+12
+00:00:34,550 --> 00:00:38,400
+With the sail open, we flew 22% farther.
+30 s at Y=130     ·     1 m/s tailwind     ·     Twin props at 143 RPM
+
+13
+00:00:42,120 --> 00:00:47,570
+Aerodynamics4MC 1.1
+PUT THE WIND TO WORK
