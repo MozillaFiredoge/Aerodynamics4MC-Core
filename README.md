@@ -61,6 +61,16 @@ In natural mode, land and water heat and cool at different rates. The server use
 - The [meteorological map](FIELD-GUIDE.md#your-first-sail) compares both directions using **current** wind. Dashes flag weak stretches. Check again before the return journey.
 - A [windcatcher](FIELD-GUIDE.md#send-a-letter-on-the-sea-breeze) can carry mail on a breeze. On a calm day a [campfire chimney](FIELD-GUIDE.md#lift-cargo-with-a-campfire) can still lift cargo.
 
+## Create and Create Aeronautics in the 1.1 preview
+
+On **NeoForge 1.21.1**, point a wind meter into a Create encased fan's current. Reverse the shaft to switch between push and pull. A turbine probe in wind tunnel mode can send the reading to redstone. Core and Content are enough for these instruments.
+
+With Create Aeronautics, Sable and the matching A4MC compatibility add-on, [visit the new fan dock](examples/windward-cove/Windward-Cove-Tug.zip). Release three floating platforms. Turn a copper valve to aim an A4MC fan at the red or cyan sail and light the lamps on the receiving boat. After each quarter turn you can switch the fan off or remove it. At the second berth, launch a barge carrying three Create fans. Watch it recoil as the yellow sail heads for the flags. Reverse the shafts on your own builds to pull a boat closer.
+
+[Take the helm at Windward Cove](examples/windward-cove/Windward-Cove-Helm.zip). Release the boat, pick up eight copper ingots and turn the valve twice to catch the sea breeze. Once the bow reaches the yellow line, turn it twice more to let the dock fans push you alongside the green flags. Put the copper in the receiving barrel to light the lamp.
+
+Prefer a quick comparison? [Release two rafts with different sail angles](examples/windward-cove/Windward-Cove-Twin-Sails.zip). Operators can disable the extra horizontal force with `/aero_ca structure_wind false`. [Setup, controls and test results in Chinese](docs/create-wind-zh.md).
+
 ## For mod authors
 
 Core provides weather and the [wind sampling API](docs/wind-sampling-api.md). Content adds the instruments, machines, sailboat and survival recipes. Gameplay uses server calculations. The optional local solver provides client visuals. A separate Create Aeronautics compatibility add-on is available for supported packs.

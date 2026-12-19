@@ -1,5 +1,15 @@
 # 迎风湾 · Windward Cove
 
+## 接风船坞 · 1.1 预览
+
+[下载接风船坞](Windward-Cove-Tug.zip) · [安装说明和实测](../../docs/create-wind-zh.md) · [掌风运铜](Windward-Cove-Helm.zip) · [双帆试航](Windward-Cove-Twin-Sails.zip)
+
+这三张图需要 NeoForge 1.21.1、Create、Sable、Create Aeronautics 和配套的 A4MC 1.1 三个文件。解压后把存档放进独立实例的 `saves`。
+
+![转动铜阀轮后，红船的灯熄灭，青船的灯亮起](preview/tug.png)
+
+空手右键「放三船」，看红帆上的灯。点左手边的铜阀轮外圈，把风送到右边的青帆上。每转完 90° 就能选中、开关或拆下风扇。蹲下再点阀轮，试着把风转回来。转身去二号泊位放双船，看三台鼓风机把黄帆推向旗门。
+
 ## 听雨
 
 [下载生存存档](Windward-Cove-Rain-on-the-Bay.zip) · [54 秒实机原声](preview/rain-on-the-bay.mp4) · [测量记录和复现方法](../../docs/phase6b-weather.md)
